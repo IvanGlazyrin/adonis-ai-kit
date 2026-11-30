@@ -124,7 +124,7 @@
   "bugs": {
     "url": "https://github.com/IvanGlazyrin/adonis-ai-kit/issues"
   },
-  "homepage": "https://github.com/IvanGlazyrin/adonis-ai-kit#readme",
+  "homepage": "https://ivanglazyrin.github.io/adonis-ai-kit/",
   "peerDependencies": {
     "@adonisjs/core": "^7.0.0",
     "@adonisjs/lucid": "^22.0.0",

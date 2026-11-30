@@ -1,18 +1,49 @@
 import { defineConfig } from 'vitepress'
 
+const SITE_URL = 'https://ivanglazyrin.github.io/adonis-ai-kit'
+const DEFAULT_DESCRIPTION =
+  'AI toolkit for AdonisJS 7 on the Vercel AI SDK v7: provider fallback, circuit breakers, tool guardrails, cost tracking, MCP and ACP agents.'
+
 export default defineConfig({
   title: 'Adonis AI Kit',
-  description: 'AI toolkit for AdonisJS 7 on the Vercel AI SDK v7: provider fallback, circuit breakers, tool guardrails, cost tracking, MCP and ACP agents',
+  description: DEFAULT_DESCRIPTION,
   lang: 'en-US',
   // The site is served from https://ivanglazyrin.github.io/adonis-ai-kit/
   base: '/adonis-ai-kit/',
   cleanUrls: true,
   lastUpdated: true,
+  srcExclude: ['superpowers/**'],
+
+  sitemap: {
+    hostname: `${SITE_URL}/`,
+  },
 
   head: [
     ['link', { rel: 'icon', href: '/adonis-ai-kit/favicon.ico' }],
     ['meta', { name: 'theme-color', content: '#5A45FF' }],
+    ['meta', { name: 'keywords', content: 'adonisjs, adonisjs 7, ai, llm, vercel ai sdk, mcp, acp, circuit breaker, token budget, sse streaming' }],
   ],
+
+  transformHead({ pageData }) {
+    const slug = pageData.relativePath
+      .replace(/((^|\/)index)?\.md$/, '$2')
+      .replace(/^\/+/, '')
+    const canonical = slug ? `${SITE_URL}/${slug}` : `${SITE_URL}/`
+    const title = pageData.title ? `${pageData.title} | Adonis AI Kit` : 'Adonis AI Kit'
+    const description = pageData.description || DEFAULT_DESCRIPTION
+
+    return [
+      ['link', { rel: 'canonical', href: canonical }],
+      ['meta', { property: 'og:type', content: 'website' }],
+      ['meta', { property: 'og:site_name', content: 'Adonis AI Kit' }],
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description }],
+      ['meta', { property: 'og:url', content: canonical }],
+      ['meta', { name: 'twitter:card', content: 'summary' }],
+      ['meta', { name: 'twitter:title', content: title }],
+      ['meta', { name: 'twitter:description', content: description }],
+    ]
+  },
 
   themeConfig: {
     siteTitle: 'Adonis AI Kit',

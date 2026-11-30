@@ -7,6 +7,9 @@ An AI toolkit for AdonisJS 7, built on the Vercel AI SDK 7: provider fallback, c
 [![AdonisJS](https://img.shields.io/badge/AdonisJS-7.x-5A45FF.svg)](https://adonisjs.com)
 [![Vercel AI SDK](https://img.shields.io/badge/Vercel%20AI%20SDK-v7.x-black.svg)](https://sdk.vercel.ai)
 [![Node](https://img.shields.io/badge/node-%3E%3D24.0.0-brightgreen.svg)](https://nodejs.org)
+[![Docs](https://img.shields.io/badge/docs-vitepress-5A45FF.svg)](https://ivanglazyrin.github.io/adonis-ai-kit/)
+
+Full documentation: **[ivanglazyrin.github.io/adonis-ai-kit](https://ivanglazyrin.github.io/adonis-ai-kit/)**
 
 ## Installation
 

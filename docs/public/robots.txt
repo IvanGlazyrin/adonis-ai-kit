@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ivanglazyrin.github.io/adonis-ai-kit/sitemap.xml
