@@ -60,9 +60,9 @@ containerAlias(app, 'my.alias', 'my.key')
 containerResolving(app, 'my.key', (resolved) => { /* ... */ })
 
 // override 'ai' (e.g. in tests) and restore:
-bindAi(app, fakeManager)                                  // container.bindValue('ai', ...)
-restoreAi(app)                                            // container.restore('ai')
-resetAi(app)                                              // restoreAi + container.restoreAll()
+await bindAi(app, fakeManager)                            // snapshot original, then container.bindValue('ai', ...)
+await restoreAi(app)                                      // container.restore('ai') + container.restoreAll(); restore original
+await resetAi(app)                                        // restoreAi + clear snapshot
 
 // run before app termination:
 terminating(app, async () => { /* ... */ })               // app.terminating(cb)
@@ -86,6 +86,17 @@ Services are also exposed by AdonisJS itself, usable directly when cleaner:
 > [!NOTE]
 > `container.swap` is class-only in AdonisJS. For the string `'ai'` key use `bindAi` /
 > `containerBindValue(app, 'ai', ...)` + `restoreAi`, never `container.swap('ai', ...)`.
+>
+> `bindAi`, `restoreAi` and `resetAi` are async. `bindAi` snapshots the original `'ai'`
+> (whether it had a binding + its resolved value) before `container.bindValue('ai', ...)`;
+> `restoreAi` / `resetAi` always call `container.restore('ai')` + `container.restoreAll()` and
+> then restore the snapshot via `container.bindValue('ai', original)`.
+>
+> **Residual no-public-unbind note:** on `@adonisjs/fold`, `container.restore` /
+> `container.restoreAll` only clear swaps and `bindValue` has no public unbind. Restoring the
+> original `'ai'` **value** via `container.bindValue('ai', original)` makes `make('ai')` return
+> the original again; when `'ai'` had no original binding, a real fold container has no public
+> API to remove the added `'ai'` entry. `container.swap` is class-only and never used on `'ai'`.
 
 ## Application mode
 
@@ -116,7 +127,7 @@ the original:
 ```ts
 import { bindAi, resetAi, restoreAi } from 'adonis-ai-kit/adonis'
 
-bindAi(app, fakeAi)
+await bindAi(app, fakeAi)
 // ...run assertions...
-restoreAi(app)   // or resetAi(app)
+await restoreAi(app)   // or await resetAi(app)
 ```

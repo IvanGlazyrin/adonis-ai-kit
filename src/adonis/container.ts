@@ -145,33 +145,121 @@ export async function containerMake<T = unknown>(app: unknown, key: ContainerKey
   throw new Error(`Cannot resolve container binding "${String(key)}": no make/containerResolver available`)
 }
 
-/** Override the `'ai'` binding with `ai`. Restore with `restoreAi(app)` or `resetAi(app)`. */
-export function bindAi(app: unknown, ai: unknown): void {
-  containerBindValue(app, AI_CONTAINER_KEY, ai)
+/** Snapshot of the original `'ai'` binding captured before `bindAi` overrides it. */
+interface AiBindingSnapshot {
+  /** Whether `'ai'` had a binding before we overrode it. */
+  hadBinding: boolean
+  /** Original value resolved before overriding; `ok:false` if it could not be captured. */
+  original: { ok: boolean; value?: unknown }
 }
 
-/** Restore the original `'ai'` binding (`container.restore('ai')`). */
-export function restoreAi(app: unknown): void {
+/** Original `'ai'` snapshots keyed by container, so `restoreAi`/`resetAi` can restore them. */
+const aiBindingSnapshots = new WeakMap<object, AiBindingSnapshot>()
+
+/** In-flight `bindAi` promises keyed by container, so `restoreAi`/`resetAi` can await them. */
+const aiBindingPending = new WeakMap<object, Promise<void>>()
+
+/** Snapshot key for a container object. */
+function snapshotKey(container: AiContainer): object {
+  return container as unknown as object
+}
+
+/**
+ * Override the `'ai'` binding with `ai`.
+ *
+ * Snapshots the original `'ai'` binding (hadBinding + resolved original value) **before**
+ * `container.bindValue('ai', ai)`. `container.swap` is class-only and is never used on `'ai'`.
+ * Restore with `restoreAi(app)` / `resetAi(app)`.
+ */
+export function bindAi(app: unknown, ai: unknown): Promise<void> {
   const container = aiContainer(app)
+  const key = snapshotKey(container)
+  const pending = (async () => {
+    const hadBinding = containerHasBinding(app, AI_CONTAINER_KEY)
+    let original: { ok: boolean; value?: unknown } = { ok: false }
+    if (hadBinding && typeof container.make === 'function') {
+      try {
+        // Resolve original BEFORE adding our bindValue override.
+        original = { ok: true, value: await container.make(AI_CONTAINER_KEY) }
+      } catch {
+        original = { ok: false }
+      }
+    }
+    aiBindingSnapshots.set(key, { hadBinding, original })
+    containerBindValue(app, AI_CONTAINER_KEY, ai)
+  })()
+  aiBindingPending.set(key, pending)
+  const clear = () => {
+    if (aiBindingPending.get(key) === pending) aiBindingPending.delete(key)
+  }
+  pending.then(clear, clear)
+  return pending
+}
+
+/**
+ * Restore the original `'ai'` binding.
+ *
+ * Always calls `container.restore('ai')` + `container.restoreAll()` (removes swaps; no-op when
+ * there is nothing to restore). Then restores the snapshot taken by `bindAi`: re-binds the
+ * original `'ai'` value via `container.bindValue('ai', original)`.
+ *
+ * Residual no-public-unbind note: on `@adonisjs/fold`, `bindValue` adds a `#bindingValues` entry
+ * and `restore`/`restoreAll` only clear `#swaps`, and there is no public unbind. Restoring the
+ * original **value** via `container.bindValue('ai', original)` makes `make('ai')` return the
+ * original again. When `'ai'` had no original binding, a real fold container has no public API to
+ * remove the added `'ai'` entry; on containers without an unbind, `restore`/`restoreAll` is the
+ * best available reset and any added value is left for the container owner to clear. `container.swap`
+ * is class-only and is never called on `'ai'`.
+ */
+export async function restoreAi(app: unknown): Promise<void> {
+  const container = aiContainer(app)
+  // If a `bindAi` is still in flight, await it before restoring.
+  const pending = aiBindingPending.get(snapshotKey(container))
+  if (pending) {
+    try {
+      await pending
+    } catch {
+      // ignore failed bind; still restore
+    }
+  }
   try {
     container.restore?.(AI_CONTAINER_KEY)
   } catch {
     // ignore
   }
-}
-
-/**
- * Reset the `'ai'` binding: `restoreAi(app)` plus `container.restoreAll()`.
- * Never swaps `'ai'`; safe to call in tests and warmup.
- */
-export function resetAi(app: unknown): void {
-  const container = aiContainer(app)
-  restoreAi(app)
   try {
     container.restoreAll?.()
   } catch {
     // ignore
   }
+  restoreOriginalAi(container)
+}
+
+/**
+ * Reset the `'ai'` binding: `restoreAi(app)` (`container.restore('ai')` + `container.restoreAll()`)
+ * and restores any original `'ai'` snapshot; clears our snapshot. Never swaps `'ai'`.
+ */
+export async function resetAi(app: unknown): Promise<void> {
+  await restoreAi(app)
+  aiBindingSnapshots.delete(snapshotKey(aiContainer(app)))
+}
+
+/** Re-bind the snapshotted original `'ai'` value if we captured one. */
+function restoreOriginalAi(container: AiContainer): void {
+  const key = snapshotKey(container)
+  const snapshot = aiBindingSnapshots.get(key)
+  aiBindingSnapshots.delete(key)
+  if (!snapshot) return
+  if (snapshot.hadBinding && snapshot.original.ok) {
+    try {
+      container.bindValue?.(AI_CONTAINER_KEY, snapshot.original.value)
+    } catch {
+      // ignore containers that reject restoring
+    }
+  }
+  // !snapshot.hadBinding: nothing to restore; `container.restore`/`restoreAll` already called.
+  // On @adonisjs/fold there is no public unbind for `#bindingValues`, so a freshly added `'ai'`
+  // entry cannot be programmatically removed here; original-value restoration covers the real case.
 }
 
 /** Callback registered with `app.terminating`. */

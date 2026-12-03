@@ -42,6 +42,7 @@ declare module '@adonisjs/core/types' {
 export default class AiProvider {
   private manager?: AiManager
   private terminatingRegistered = false
+  private shutdownCalled = false
 
   constructor(protected app: ApplicationService) {}
 
@@ -74,14 +75,13 @@ export default class AiProvider {
    * No routes are registered. Optional resource wiring is skipped in `warmup` mode.
    */
   async start() {
-    const app = this.app as ApplicationService & { getMode?: () => string }
+    const app = this.app as ApplicationService
     // Warmup apps inspect the app without opening resources; `shutdown`/`ready` are not called.
     if (isWarmup(app)) return
-    if (app.getMode?.() === 'warmup') return
     if (this.terminatingRegistered) return
-    this.terminatingRegistered = true
-    // `app.terminating` is available on AdonisJS 7 apps; guard anyway.
+    // `app.terminating` is available on AdonisJS 7 apps; only mark registered once inside the branch.
     if (typeof app.terminating === 'function') {
+      this.terminatingRegistered = true
       terminating(app, async () => {
         await this.shutdown()
       })
@@ -102,6 +102,11 @@ export default class AiProvider {
    * Tolerates an unbuilt manager. Not called in `warmup` mode by AdonisJS.
    */
   async shutdown() {
+    // Provider-level once guard: AdonisJS runs `app.terminating` hooks then provider `shutdown`,
+    // so `shutdown()` can be reached twice; `AiManager.shutdown` idempotency is not enough for
+    // user-provided `config.languageModels.shutdown`. Run cleanup once.
+    if (this.shutdownCalled) return
+    this.shutdownCalled = true
     await this.manager?.shutdown()
   }
 }

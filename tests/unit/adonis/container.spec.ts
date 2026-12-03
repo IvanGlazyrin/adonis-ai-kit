@@ -37,30 +37,30 @@ test('bindValue on ai; restore ai; not container.swap(ai)', ({ assert }) => {
   assert.isFalse(bindings.has('ai'))
 })
 
-test('bindAi uses container.bindValue(ai) not container.swap(ai)', ({ assert }) => {
+test('bindAi uses container.bindValue(ai) not container.swap(ai)', async ({ assert }) => {
   const { app, bindings } = mockApp()
   let swapCalledOnAi = false
   app.container.swap = (k: unknown) => {
     if (k === 'ai' || (k as any)?.name === 'ai') swapCalledOnAi = true
   }
-  bindAi(app, { fake: true })
+  await bindAi(app, { fake: true })
   assert.deepEqual(bindings.get('ai'), { fake: true })
   assert.isFalse(swapCalledOnAi)
 })
 
-test('restoreAi restores the original ai binding', ({ assert }) => {
+test('restoreAi restores the original ai binding', async ({ assert }) => {
   const { app, bindings } = mockApp()
-  bindAi(app, { fake: true })
+  await bindAi(app, { fake: true })
   assert.isTrue(containerHasBinding(app, 'ai'))
-  restoreAi(app)
+  await restoreAi(app)
   assert.isFalse(containerHasBinding(app, 'ai'))
   assert.isFalse(bindings.has('ai'))
 })
 
-test('resetAi restores ai and clears swaps/overrides', ({ assert }) => {
+test('resetAi restores ai and clears swaps/overrides', async ({ assert }) => {
   const { app, bindings } = mockApp()
-  bindAi(app, { fake: true })
-  resetAi(app)
+  await bindAi(app, { fake: true })
+  await resetAi(app)
   assert.isFalse(containerHasBinding(app, 'ai'))
   assert.equal(bindings.size, 0)
 })
@@ -143,4 +143,48 @@ test('terminating registers an app.terminating hook', ({ assert }) => {
 test('terminating is safe when app.terminating is unavailable', ({ assert }) => {
   terminating({} as any, () => {})
   assert.isTrue(true)
+})
+
+test('restoreAi restores original ai on a real @adonisjs/fold Container', async ({ assert }) => {
+  const { Container } = await import('@adonisjs/fold')
+  const container = new Container()
+  const original = { original: true }
+  container.singleton('ai', async () => original)
+  const app = { container } as any
+
+  const made = await container.make('ai')
+  assert.strictEqual(made, original)
+
+  await bindAi(app, { fake: true })
+  assert.deepEqual(await container.make('ai'), { fake: true })
+
+  await restoreAi(app)
+  assert.strictEqual(await container.make('ai'), original)
+})
+
+test('restoreAi awaits an in-flight bindAi', async ({ assert }) => {
+  const { Container } = await import('@adonisjs/fold')
+  const container = new Container()
+  const original = { original: true }
+  container.singleton('ai', async () => original)
+  const app = { container } as any
+
+  await container.make('ai')
+
+  void bindAi(app, { fake: true }) // not awaited
+  await restoreAi(app) // awaits in-flight bindAi, then restores original
+  assert.strictEqual(await container.make('ai'), original)
+})
+
+test('resetAi restores original ai on a real @adonisjs/fold Container', async ({ assert }) => {
+  const { Container } = await import('@adonisjs/fold')
+  const container = new Container()
+  const original = { original: true }
+  container.singleton('ai', async () => original)
+  const app = { container } as any
+
+  await container.make('ai')
+  await bindAi(app, { fake: true })
+  await resetAi(app)
+  assert.strictEqual(await container.make('ai'), original)
 })

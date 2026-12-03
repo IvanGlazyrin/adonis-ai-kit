@@ -74,6 +74,54 @@ test('shutdown tolerates an unbuilt manager', async ({ assert }) => {
   assert.isTrue(true)
 })
 
+test('shutdown runs AiManager.shutdown at most once (app.terminating + provider shutdown)', async ({ assert }) => {
+  const terminatingCallbacks: Array<() => Promise<void>> = []
+  const app = {
+    getMode: () => 'run',
+    terminating: (cb: () => Promise<void>) => terminatingCallbacks.push(cb),
+    container: { make: async () => ({}) },
+  } as any
+
+  let shutdowns = 0
+  const provider = new AiProvider(app)
+  ;(provider as any).manager = { shutdown: async () => { shutdowns++ } }
+
+  await provider.start()
+  assert.lengthOf(terminatingCallbacks, 1)
+
+  await terminatingCallbacks[0]() // app.terminating hook
+  await provider.shutdown() // AdonisJS provider shutdown afterwards
+  await provider.shutdown() // extra calls are no-ops
+
+  assert.equal(shutdowns, 1)
+})
+
+test('terminatingRegistered is only set when app.terminating is available', async ({ assert }) => {
+  const callbacks: unknown[] = []
+  const app: any = { getMode: () => 'run', container: { make: async () => ({}) } } // no app.terminating yet
+  const provider = new AiProvider(app)
+
+  await provider.start() // no app.terminating -> nothing registered
+  assert.lengthOf(callbacks, 0)
+
+  app.terminating = (cb: unknown) => callbacks.push(cb)
+  await provider.start() // now available -> register once
+  await provider.start() // ...and only once
+  assert.lengthOf(callbacks, 1)
+})
+
+test('start ignores getMode errors and uses isWarmup only', async ({ assert }) => {
+  const callbacks: unknown[] = []
+  const app = {
+    getMode: () => { throw new Error('no mode') },
+    terminating: (cb: unknown) => callbacks.push(cb),
+    container: { make: async () => ({}) },
+  } as any
+  const provider = new AiProvider(app)
+  await provider.start() // must not throw; getMode error -> not warmup
+  assert.lengthOf(callbacks, 1)
+})
+
 test('register preserves singleton ai, app.config, logger/emitter, emitterObserver', async ({ assert }) => {
   const bindings = new Map<string, unknown>()
   const madeKeys: string[] = []
