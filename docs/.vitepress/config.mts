@@ -70,6 +70,7 @@ export default defineConfig({
           { text: 'Introduction', link: '/guide/introduction' },
           { text: 'Installation', link: '/guide/installation' },
           { text: 'Configuration', link: '/guide/configuration' },
+          { text: 'AdonisJS Integration', link: '/guide/adonisjs' },
         ],
       },
       {

@@ -96,6 +96,10 @@
     "./lucid": {
       "types": "./dist/src/lucid/index.d.ts",
       "import": "./dist/src/lucid/index.js"
+    },
+    "./adonis": {
+      "types": "./dist/src/adonis/index.d.ts",
+      "import": "./dist/src/adonis/index.js"
     }
   },
   "files": [

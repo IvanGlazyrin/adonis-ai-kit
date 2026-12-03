@@ -2,6 +2,7 @@ import { type ApplicationService } from '@adonisjs/core/types'
 import type { AiConfig } from '../src/types.js'
 import type { AiManager } from '../src/ai_manager.js'
 import type { AiEvent } from '../src/events/types.js'
+import { isWarmup, terminating } from '../src/adonis/index.js'
 
 /** The event of one `type`, as the AdonisJS emitter sends it under `ai:<type>`. */
 type AiEventOf<T extends AiEvent['type']> = Extract<AiEvent, { type: T }>
@@ -26,9 +27,21 @@ declare module '@adonisjs/core/types' {
  * AdonisJS 7 Service Provider for the AI subsystem.
  * Registers 'ai' singleton in container, forwards its call events to the emitter as `ai:<type>`,
  * and installs HTTP response macros.
+ *
+ * Lifecycle (AdonisJS `ContainerProviderContract`):
+ * - `register()`: binds the `ai` singleton. No other services are touched.
+ * - `boot()`: installs the `response.streamAI` macro.
+ * - `start()`: called after all providers booted, before preloads. Registers `app.terminating`
+ *   (once) so `shutdown()` runs on app termination. Registers no routes. In `warmup` mode it
+ *   skips optional resource wiring entirely (no DB/queue/transmit/redis/spawn).
+ * - `ready()`: called after the app is fully ready (preloads imported; HTTP server listening).
+ *   No-op. Never called in `warmup` mode.
+ * - `shutdown()`: stops ACP agent processes and settles pending confirmations; tolerates an
+ *   unbuilt manager. Not called in `warmup` mode.
  */
 export default class AiProvider {
   private manager?: AiManager
+  private terminatingRegistered = false
 
   constructor(protected app: ApplicationService) {}
 
@@ -56,7 +69,37 @@ export default class AiProvider {
   }
 
   /**
+   * Called after all providers have been booted, before preload files are imported.
+   * No app-owned bindings are relied upon. Registers `app.terminating` once (not in `register`).
+   * No routes are registered. Optional resource wiring is skipped in `warmup` mode.
+   */
+  async start() {
+    const app = this.app as ApplicationService & { getMode?: () => string }
+    // Warmup apps inspect the app without opening resources; `shutdown`/`ready` are not called.
+    if (isWarmup(app)) return
+    if (app.getMode?.() === 'warmup') return
+    if (this.terminatingRegistered) return
+    this.terminatingRegistered = true
+    // `app.terminating` is available on AdonisJS 7 apps; guard anyway.
+    if (typeof app.terminating === 'function') {
+      terminating(app, async () => {
+        await this.shutdown()
+      })
+    }
+  }
+
+  /**
+   * Called when the application is fully ready (preloads imported; HTTP server started).
+   * Never called for an app booted in `warmup` mode. No-op.
+   */
+  async ready() {
+    // Called after preloads; nothing to wire. Guarded against warmup by AdonisJS; still safe here.
+    if (isWarmup(this.app)) return
+  }
+
+  /**
    * Stops ACP agent processes and settles pending confirmations on application shutdown.
+   * Tolerates an unbuilt manager. Not called in `warmup` mode by AdonisJS.
    */
   async shutdown() {
     await this.manager?.shutdown()

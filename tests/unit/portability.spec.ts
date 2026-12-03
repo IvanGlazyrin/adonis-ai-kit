@@ -5,7 +5,7 @@ import { test } from '@japa/runner'
 const SRC = join(import.meta.dirname, '../../src')
 
 /** The files that may import AdonisJS. Everything else under `src/` must work without the framework. */
-const ADONIS_ALLOWED = ['host_paths.ts', 'response_macro.ts', `lucid${sep}`]
+const ADONIS_ALLOWED = ['host_paths.ts', 'response_macro.ts', `lucid${sep}`, `adonis${sep}`]
 
 /** Folders that must import only from themselves (plus the listed shared files), so they can be copied out. */
 const SELF_CONTAINED: Record<string, string[]> = {

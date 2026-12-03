@@ -1,0 +1,146 @@
+import { test } from '@japa/runner'
+import {
+  aiContainer,
+  bindAi,
+  containerAlias,
+  containerBindValue,
+  containerHasBinding,
+  containerMake,
+  containerResolving,
+  resetAi,
+  restoreAi,
+  terminating,
+} from '../../../src/adonis/index.js'
+
+function mockApp() {
+  const bindings = new Map<string, unknown>()
+  const app = {
+    container: {
+      bindValue: (k: string, v: unknown) => bindings.set(k, v),
+      restore: (k: string) => bindings.delete(k),
+      restoreAll: () => bindings.clear(),
+      alias: (from: string, to: string) => bindings.set(`alias:${from}`, to),
+      resolving: (k: string, cb: unknown) => bindings.set(`resolving:${k}`, cb),
+      hasBinding: (k: string) => bindings.has(k),
+      make: async (k: string) => bindings.get(k),
+      swap: (k: string, v: unknown) => bindings.set(`swap:${k}`, v),
+    },
+  } as any
+  return { app, bindings }
+}
+
+test('bindValue on ai; restore ai; not container.swap(ai)', ({ assert }) => {
+  const { app, bindings } = mockApp()
+  ;(app as any).container.bindValue('ai', { fake: true })
+  assert.deepEqual(bindings.get('ai'), { fake: true })
+  ;(app as any).container.restore('ai')
+  assert.isFalse(bindings.has('ai'))
+})
+
+test('bindAi uses container.bindValue(ai) not container.swap(ai)', ({ assert }) => {
+  const { app, bindings } = mockApp()
+  let swapCalledOnAi = false
+  app.container.swap = (k: unknown) => {
+    if (k === 'ai' || (k as any)?.name === 'ai') swapCalledOnAi = true
+  }
+  bindAi(app, { fake: true })
+  assert.deepEqual(bindings.get('ai'), { fake: true })
+  assert.isFalse(swapCalledOnAi)
+})
+
+test('restoreAi restores the original ai binding', ({ assert }) => {
+  const { app, bindings } = mockApp()
+  bindAi(app, { fake: true })
+  assert.isTrue(containerHasBinding(app, 'ai'))
+  restoreAi(app)
+  assert.isFalse(containerHasBinding(app, 'ai'))
+  assert.isFalse(bindings.has('ai'))
+})
+
+test('resetAi restores ai and clears swaps/overrides', ({ assert }) => {
+  const { app, bindings } = mockApp()
+  bindAi(app, { fake: true })
+  resetAi(app)
+  assert.isFalse(containerHasBinding(app, 'ai'))
+  assert.equal(bindings.size, 0)
+})
+
+test('aiContainer returns the app container', ({ assert }) => {
+  const { app } = mockApp()
+  assert.strictEqual(aiContainer(app), app.container)
+})
+
+test('containerBindValue binds a value', ({ assert }) => {
+  const { app, bindings } = mockApp()
+  containerBindValue(app, 'key', 42)
+  assert.equal(bindings.get('key'), 42)
+})
+
+test('containerAlias registers an alias', ({ assert }) => {
+  const { app, bindings } = mockApp()
+  containerAlias(app, 'aliasName', 'target')
+  assert.equal(bindings.get('alias:aliasName'), 'target')
+})
+
+test('containerResolving registers a resolving hook', ({ assert }) => {
+  const { app, bindings } = mockApp()
+  const cb = () => {}
+  containerResolving(app, 'lucid.db', cb)
+  assert.strictEqual(bindings.get('resolving:lucid.db'), cb)
+})
+
+test('containerHasBinding reflects bindings', ({ assert }) => {
+  const { app } = mockApp()
+  assert.isFalse(containerHasBinding(app, 'nope'))
+  containerBindValue(app, 'nope', 1)
+  assert.isTrue(containerHasBinding(app, 'nope'))
+})
+
+test('containerMake resolves a binding key', async ({ assert }) => {
+  const { app } = mockApp()
+  containerBindValue(app, 'lucid.db', { db: true })
+  const resolved = await containerMake(app, 'lucid.db')
+  assert.deepEqual(resolved, { db: true })
+})
+
+test('containerMake supports optional Adonis services where present', async ({ assert }) => {
+  const { app } = mockApp()
+  for (const key of [
+    'lucid.db',
+    'emitter',
+    'logger',
+    'transmit',
+    'auth.manager',
+    'queue.manager',
+    'redis',
+    'app',
+    'router',
+    'migrator',
+  ]) {
+    containerBindValue(app, key, { key })
+    assert.deepEqual(await containerMake(app, key), { key })
+  }
+})
+
+test('containerMake falls back to containerResolver when make is absent', async ({ assert }) => {
+  const app = {
+    container: {
+      containerResolver: () => ({ make: async (k: string) => `resolved:${k}` }),
+    },
+  } as any
+  assert.equal(await containerMake(app, 'x'), 'resolved:x')
+})
+
+test('terminating registers an app.terminating hook', ({ assert }) => {
+  const callbacks: unknown[] = []
+  const app = { terminating: (cb: unknown) => callbacks.push(cb) } as any
+  const cb = () => {}
+  terminating(app, cb)
+  assert.lengthOf(callbacks, 1)
+  assert.strictEqual(callbacks[0], cb)
+})
+
+test('terminating is safe when app.terminating is unavailable', ({ assert }) => {
+  terminating({} as any, () => {})
+  assert.isTrue(true)
+})

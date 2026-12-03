@@ -3,6 +3,12 @@
 All notable changes to `adonis-ai-kit` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- AdonisJS provider lifecycle & IoC helpers (`adonis-ai-kit/adonis`, also re-exported from `adonis-ai-kit`): `AiProvider` now implements `ContainerProviderContract.start()` / `ready()` in addition to `register` / `boot` / `shutdown`. `start()` registers `app.terminating(...)` once (not in `register`, no routes) so `AiManager.shutdown()` runs on app termination, skips optional resource wiring in `warmup` mode, and `ready()` is a no-op never called in `warmup`. `shutdown()` tolerates an unbuilt manager. Container helpers `resetAi`, `restoreAi`, `bindAi`, `aiContainer`, `containerAlias`, `containerBindValue`, `containerResolving`, `containerHasBinding`, `containerMake`, `terminating`; application-mode helpers `appMode`, `isWarmup`, `isTest`, `isConsole`, `isProduction`. The string `'ai'` key uses `container.bindValue('ai', ...)` + `container.restore('ai')`, never `container.swap` (class-only); `app.getMode()` returns `run|console|repl|test|warmup`; warmup opens no DB/queue/transmit/redis and registers no routes; `app.rcFile.metaFiles` (not `app.metaFiles`); no `app.env` / `app.errorHandler`. `app.terminating`, `app.ready`, `app.booted`, `app.starting`, `app.terminated`, `app.container.make(...)` (`lucid.db`, `emitter`, `logger`, `transmit`, `auth.manager`, `queue.manager`, `redis`, `app`, `router`, `migrator`, where present), `@adonisjs/core/services/app`, `@adonisjs/core/services/*`, `@adonisjs/*/services/main`, `@adonisjs/lucid/services/db`. New `docs/guide/adonisjs.md`.
+
 ## [1.5.0] - 2026-11-25
 
 ### Added
