@@ -107,6 +107,50 @@ test.group('configure', (group) => {
     assert.lengthOf(rc.match(/adonis-ai-kit\/commands/g) ?? [], 1)
   })
 
+  test('configure defines OPENAI_API_KEY, ANTHROPIC_API_KEY, AI_APPROVAL_SECRET env vars', async ({ assert }) => {
+    await runConfigure(root)
+
+    const startEnv = readFileSync(join(root, 'start/env.ts'), 'utf-8')
+    assert.include(startEnv, 'OPENAI_API_KEY')
+    assert.include(startEnv, 'ANTHROPIC_API_KEY')
+    assert.include(startEnv, 'AI_APPROVAL_SECRET')
+    assert.include(startEnv, 'Env.schema.string.optional()')
+
+    const dotEnv = readFileSync(join(root, '.env'), 'utf-8')
+    assert.include(dotEnv, 'OPENAI_API_KEY=')
+    assert.include(dotEnv, 'ANTHROPIC_API_KEY=')
+    assert.include(dotEnv, 'AI_APPROVAL_SECRET=')
+
+    // generated AI_APPROVAL_SECRET value is NOT written to .env.example (omitFromExample -> empty value)
+    const example = readFileSync(join(root, '.env.example'), 'utf-8')
+    assert.include(example, 'OPENAI_API_KEY=')
+    assert.include(example, 'ANTHROPIC_API_KEY=')
+    assert.notMatch(example, /AI_APPROVAL_SECRET=.+/)
+  })
+
+  test('AI_APPROVAL_SECRET generated value in .env is random and not hardcoded in the stub', async ({ assert }) => {
+    await runConfigure(root)
+    const dotEnv = readFileSync(join(root, '.env'), 'utf-8')
+    const match = dotEnv.match(/AI_APPROVAL_SECRET=(.*)/)
+    assert.isNotNull(match)
+    const generated = match![1].trim()
+    // 32 random bytes base64-encoded => 44 chars, not empty, not a known constant
+    assert.isAtLeast(generated.length, 32)
+    assert.notEqual(generated, 'x'.repeat(32))
+
+    const stub = readFileSync(join(stubsRoot, 'config/ai.stub'), 'utf-8')
+    assert.include(stub, 'approvals')
+    assert.include(stub, 'AI_APPROVAL_SECRET')
+    assert.notInclude(stub, generated)
+  })
+
+  test('configure registers provider and adonis-ai-kit/commands', async ({ assert }) => {
+    await runConfigure(root)
+    const rc = readFileSync(join(root, 'adonisrc.ts'), 'utf-8')
+    assert.include(rc, "import('adonis-ai-kit/providers/ai_provider')")
+    assert.include(rc, "import('adonis-ai-kit/commands')")
+  })
+
   test('configure creates the conversations migration only when confirmed', async ({ assert }) => {
     await runConfigure(root, false)
     const migrationsDir = join(root, 'database/migrations')
@@ -134,5 +178,14 @@ test.group('configure package wiring', () => {
     const source = readFileSync(stub, 'utf-8')
     assert.include(source, "app.configPath('ai.ts')")
     assert.include(source, 'defineConfig')
+    // Task 2: approvals secret + conversations + @adonisjs/env; no hardcoded secret; no @adonisjs/core/services/env
+    assert.include(source, 'approvals')
+    assert.include(source, 'mode')
+    assert.include(source, "'blocking'")
+    assert.include(source, 'conversations')
+    assert.include(source, "env.get('AI_APPROVAL_SECRET')")
+    assert.include(source, '@adonisjs/env')
+    assert.notInclude(source, '@adonisjs/core/services/env')
+    assert.notInclude(source, 'app.env')
   })
 })

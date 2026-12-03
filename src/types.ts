@@ -263,6 +263,12 @@ export interface AiConfig {
   }
 }
 
+/**
+ * Serialization alias (`@adonisjs/lucid` `@Column({ serializeAs })`, `ApprovalSecret`, ...). `null` hides a field.
+ * Secrets are never serialized in clear; see `serializeAs` / `redactSecret` / `ApprovalSecret`.
+ */
+export type SerializeAs = string | null
+
 /** Options shared by calls that can run over a dynamic model chain. */
 export interface ModelChainCallOptions {
   /**

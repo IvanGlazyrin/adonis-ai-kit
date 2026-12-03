@@ -1,6 +1,11 @@
 import type { AiConfig } from './types.js'
 import { ProviderConfigError } from './errors.js'
 
+/** `approvals.secret`, when set, must be at least 32 bytes; `AiManager` wraps it in `ApprovalSecret` (never logged). */
+export type { ApprovalSecret } from './approvals/secret.js'
+/** Re-export `defineAiConfigProvider` (AdonisJS `configProvider`) for `config/ai.ts`. */
+export type { AiConfigProviderInput } from './adonis/config.js'
+
 /**
  * Type-safe configuration helper for Adonis AI, following the AdonisJS 7 defineConfig pattern.
  * Returns a new object; the input is not mutated.

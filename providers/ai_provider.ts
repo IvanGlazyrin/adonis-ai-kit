@@ -2,7 +2,7 @@ import { type ApplicationService } from '@adonisjs/core/types'
 import type { AiConfig } from '../src/types.js'
 import type { AiManager } from '../src/ai_manager.js'
 import type { AiEvent } from '../src/events/types.js'
-import { isWarmup, terminating } from '../src/adonis/index.js'
+import { isWarmup, terminating, configGet } from '../src/adonis/index.js'
 
 /** The event of one `type`, as the AdonisJS emitter sends it under `ai:<type>`. */
 type AiEventOf<T extends AiEvent['type']> = Extract<AiEvent, { type: T }>
@@ -50,10 +50,8 @@ export default class AiProvider {
     this.app.container.singleton('ai', async () => {
       const { AiManager } = await import('../src/ai_manager.js')
       const { emitterObserver } = await import('../src/events/emitter_observer.js')
-      const config = this.app.config.get<AiConfig>('ai', {
-        default: 'openai',
-        providers: {},
-      })
+      // `app.config` (no `app.env`); supports `configProvider` (`defineAiConfigProvider`); `configGet` wrapper.
+      const config = await resolveAiConfig(this.app)
       const logger = await this.app.container.make('logger')
       const emitter = await this.app.container.make('emitter')
       this.manager = new AiManager(config, {
@@ -109,4 +107,21 @@ export default class AiProvider {
     this.shutdownCalled = true
     await this.manager?.shutdown()
   }
+}
+
+/** Read `app.config`'s `ai`, resolving an AdonisJS `configProvider` if one was used (`defineAiConfigProvider`). */
+async function resolveAiConfig(app: ApplicationService): Promise<AiConfig> {
+  const fallback: AiConfig = { default: 'openai', providers: {} }
+  const raw = configGet<AiConfig>(app, 'ai', fallback) ?? fallback
+  // `configProvider.create(...)` value (not auto-resolved): resolve it with `@adonisjs/core` `configProvider`.
+  if (raw && typeof raw === 'object' && (raw as { type?: unknown }).type === 'provider' && typeof (raw as { resolver?: unknown }).resolver === 'function') {
+    try {
+      const { configProvider } = await import('@adonisjs/core')
+      const resolved = await configProvider.resolve(app, raw)
+      return (resolved as AiConfig | null) ?? fallback
+    } catch {
+      return fallback
+    }
+  }
+  return raw
 }

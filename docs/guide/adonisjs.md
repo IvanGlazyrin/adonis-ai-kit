@@ -131,3 +131,86 @@ await bindAi(app, fakeAi)
 // ...run assertions...
 await restoreAi(app)   // or await resetAi(app)
 ```
+
+## Application state (AdonisJS 7)
+
+Pure read-only wrappers around `@adonisjs/application`. **No `app.env`, no `app.metaFiles`, no `app.errorHandler`.**
+`app.rcFile.metaFiles` is the meta-files location. There is no `@adonisjs/core/services/env`; environment variables
+come from `@adonisjs/env` (`@adonisjs/core/env` re-exports it).
+
+```ts
+import {
+  appMode, appEnvironment, inProduction, inDev, inTest, isWarmup, isConsole, isRepl,
+  nodeEnvironment, usingVineJS,
+} from 'adonis-ai-kit/adonis'
+
+appMode(app)        // app.getMode(): run|console|repl|test|warmup (installed types say run|warmup; tolerant)
+appEnvironment(app) // app.getEnvironment(): web|console|test|repl|unknown
+inProduction(app)   // app.inProduction / app.nodeEnvironment === 'production'
+inDev(app)          // app.inDev
+inTest(app)         // app.inTest / appMode==='test' / appEnvironment==='test'
+isWarmup(app)       // app.getMode()==='warmup'
+isConsole(app)      // console mode/environment
+isRepl(app)         // app.getMode()==='repl' / appEnvironment==='repl'
+nodeEnvironment(app)// app.nodeEnvironment
+usingVineJS(app)    // app.usingVineJS
+```
+
+### Paths
+
+```ts
+import { appRoot, appPath, appMakePath, configPath, appConfigPath, hostPath } from 'adonis-ai-kit/adonis'
+
+appRoot(app)              // app.appRoot (URL -> filesystem path)
+appPath(app, ...segments) // appMakePath alias
+appMakePath(app, ...s)    // app.makePath(...s) ?? app.appRoot + s
+configPath(app, ...s)     // app.configPath(...s) ?? appRoot/config + s
+appConfigPath(app, ...s)  // app.configPath(...s)
+await hostPath(...s)      // app.makePath(...s) via @adonisjs/core/services/app, else working-dir + s (async)
+```
+
+(`src/host_paths.ts`.) `app.appRoot`, `app.makePath`, `app.configPath`, `app.hostPath` are read; nothing else.
+
+## Configuration
+
+```ts
+import { configGet, configSet, appConfigPath, defineAiConfigProvider } from 'adonis-ai-kit/adonis'
+
+configGet(app, 'ai.default', 'openai')  // app.config.get(key, fallback)
+configSet(app, 'ai.default', 'x')       // app.config.set(key, value)
+appConfigPath(app, 'ai.ts')             // app.configPath('ai.ts')
+
+// AdonisJS configProvider for config/ai.ts:
+export default defineAiConfigProvider({ default: 'openai', providers: { /* ... */ } })
+// or an async resolver: defineAiConfigProvider(async (app) => ({ ... }))
+```
+
+`defineAiConfigProvider` returns `@adonisjs/core` `configProvider.create(async (app) => defineConfig(...))`.
+`AiProvider.register()` reads `app.config.get('ai')` and resolves a `configProvider` if present.
+
+## Secrets & environment
+
+```ts
+import { Env } from '@adonisjs/env' // or @adonisjs/core/env ; NO app.env; NO @adonisjs/core/services/env
+import {
+  readAppEnv, appEnv, loadEnv,
+  approvalsSecretFromEnv, requireApprovalSecret, approvalSecret, redactSecret, serializeAs,
+  ApprovalSecret, APPROVAL_SECRET_MIN_BYTES,
+} from 'adonis-ai-kit/adonis'
+
+readAppEnv(env, 'OPENAI_API_KEY', fallback) // env.get(key, fallback); @adonisjs/env Env
+appEnv(app, 'KEY', fallback)                // process.env; never app.env
+await loadEnv(app.appRoot, schema)          // @adonisjs/env Env.create(appRoot, schema)
+
+// approvals.secret: an ApprovalSecret (HMAC), at least 32 bytes (APPROVAL_SECRET_MIN_BYTES); read from env.
+approvals.secret = approvalsSecretFromEnv(env, 'AI_APPROVAL_SECRET', 'APP_KEY') // ApprovalSecret; fallback APP_KEY
+// or approvals.secret = requireApprovalSecret(env.get('AI_APPROVAL_SECRET'))
+// or approvals.secret = approvalSecret(env.get('AI_APPROVAL_SECRET')!)
+
+redactSecret(secret) // '[redacted]'
+serializeAs(value)   // JSON-safe; ApprovalSecret + secret-looking keys -> '[redacted]'
+```
+
+`ApprovalSecret` redacts itself in `JSON`, `String`, `util.inspect`. `approvals.secret` >= 32 bytes
+(`APPROVAL_SECRET_MIN_BYTES`); **never** log the value; nothing is ever printed. `@adonisjs/env` `Env.schema.string.optional()`
+for `AI_APPROVAL_SECRET`. `approvals.mode` default `blocking`; `approvals.secret` required for `resumable`.

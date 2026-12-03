@@ -2,8 +2,11 @@
   exports({ to: app.configPath('ai.ts') })
 }}}
 import env from '#start/env'
+import { Env } from '@adonisjs/env'
 import { defineConfig } from 'adonis-ai-kit'
 
+// env is your app's @adonisjs/env Env instance (start/env.ts, @adonisjs/env Env.create(...)).
+// Environment access uses @adonisjs/env; no AdonisJS core env service. Secrets come from env, never hardcoded.
 export default defineConfig({
   default: 'openai',
   providers: {
@@ -18,4 +21,17 @@ export default defineConfig({
     //   defaultModel: 'claude-sonnet-5-5',
     // },
   },
+
+  // Human approvals. secret signs approval requests (HMAC); at least 32 bytes. Read from env; never hardcode.
+  // approvalsSecretFromEnv(env, 'AI_APPROVAL_SECRET', 'APP_KEY') from adonis-ai-kit returns an ApprovalSecret.
+  approvals: {
+    secret: env.get('AI_APPROVAL_SECRET'),
+    mode: 'blocking',
+  },
+
+  // Conversation history. Without store, an in-memory store is used. Use LucidConversationStore (adonis-ai-kit/lucid).
+  conversations: {},
 })
+
+// re-export @adonisjs/env Env type for consumers
+export type EnvFromKit = Env
