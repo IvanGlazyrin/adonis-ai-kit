@@ -192,6 +192,9 @@
     "access": "public"
   },
   "peerDependenciesMeta": {
+    "@adonisjs/env": {
+      "optional": true
+    },
     "@adonisjs/lucid": {
       "optional": true
     },

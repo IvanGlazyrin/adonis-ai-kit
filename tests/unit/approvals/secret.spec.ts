@@ -43,3 +43,32 @@ test('secret never leaks in JSON, String, inspect, or keys', ({ assert }) => {
   assert.equal(secret.toJSON(), '[redacted]')
   assert.equal(secret.toString(), '[redacted]')
 })
+
+// Fix round 1: @adonisjs/env `secret()` / `Env.schema.secret` returns `@poppinss/utils` `Secret`, extractor `release()`
+// (not `reveal()`); `valueOf`/`toString` return `[redacted]`; `toJSON`. Keep `ApprovalSecret.reveal()`. No `secret()` usage.
+test('requireApprovalSecret accepts @poppinss/utils Secret (@adonisjs/env secret) via release(); no reveal()', async ({ assert }) => {
+  const { Secret } = await import('@poppinss/utils')
+  const value = 'z'.repeat(32)
+  const secret = new Secret(value)
+  assert.equal(typeof (secret as any).release, 'function')
+  assert.isUndefined((secret as any).reveal)
+  // not leaked
+  assert.equal(String(secret), '[redacted]')
+  assert.equal(secret.toString(), '[redacted]')
+  assert.equal(JSON.stringify(secret), '"[redacted]"')
+
+  const { requireApprovalSecret } = await import('../../../src/approvals/secret.js')
+  const approval = requireApprovalSecret(secret)
+  assert.instanceOf(approval, ApprovalSecret)
+  assert.equal(approval.reveal(), value)
+
+  // serializeAs must not leak release()-carrying secrets
+  const { serializeAs } = await import('../../../src/approvals/secret.js')
+  const serialized = serializeAs({ key: secret })
+  assert.notInclude(JSON.stringify(serialized), value)
+  assert.notInclude(inspect(serialized), value)
+
+  // ApprovalSecret still uses reveal()
+  assert.equal(typeof approval.reveal, 'function')
+  assert.equal(approval.reveal(), value)
+})

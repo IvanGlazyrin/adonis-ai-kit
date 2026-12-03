@@ -46,13 +46,17 @@ function hasGet(value: unknown): boolean {
   return !!value && typeof value === 'object' && typeof (value as EnvGetLike).get === 'function'
 }
 
-/** Coerce an env value to a string when possible. */
+/** Coerce an env value to a string when possible. `@poppinss/utils` `Secret` extractor: `release()`. */
 function envString(value: unknown): string | undefined {
   if (typeof value === 'string') return value
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-  if (value && typeof value === 'object' && typeof (value as { reveal?: () => unknown }).reveal === 'function') {
-    const revealed = (value as { reveal: () => unknown }).reveal()
-    return typeof revealed === 'string' ? revealed : undefined
+  if (value && typeof value === 'object') {
+    const obj = value as { release?: () => unknown; reveal?: () => unknown }
+    const extractor = typeof obj.release === 'function' ? obj.release : typeof obj.reveal === 'function' ? obj.reveal : undefined
+    if (extractor) {
+      const revealed = extractor.call(value)
+      return typeof revealed === 'string' ? revealed : undefined
+    }
   }
   return undefined
 }

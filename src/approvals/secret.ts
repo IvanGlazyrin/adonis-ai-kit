@@ -51,22 +51,42 @@ export function approvalSecret(value: string | Uint8Array): ApprovalSecret {
 }
 
 /**
- * Validate `value` (string | Uint8Array | `ApprovalSecret`, or `@adonisjs/env` `secret()` `Secret`) has at least
- * `APPROVAL_SECRET_MIN_BYTES` bytes and return an `ApprovalSecret`. Reuses `approvalSecret`. Never logs the value.
+ * Validate `value` (string | Uint8Array | `ApprovalSecret`, or a `@poppinss/utils` `Secret`) has at least
+ * `APPROVAL_SECRET_MIN_BYTES` bytes and return an `ApprovalSecret`.
+ * Reuses `approvalSecret`. `@poppinss/utils` `Secret` extractor is `release()`; `ApprovalSecret` uses `reveal()`;
+ * `release()` and `reveal()` are both accepted. `valueOf`/`toString` return `[redacted]`. Never logs the value.
+ * No `secret()` kit usage; no `app.env`.
  */
 export function requireApprovalSecret(value: unknown): ApprovalSecret {
   if (value instanceof ApprovalSecret) return value
   if (typeof value === 'string') return approvalSecret(value)
   if (value instanceof Uint8Array) return approvalSecret(value)
-  if (value && typeof value === 'object' && typeof (value as { reveal?: () => unknown }).reveal === 'function') {
-    const revealed = (value as { reveal: () => unknown }).reveal()
-    if (typeof revealed === 'string') return approvalSecret(revealed)
-    if (revealed instanceof Uint8Array) return approvalSecret(revealed)
-  }
+  const revealed = secretRelease(value)
+  if (typeof revealed === 'string') return approvalSecret(revealed)
+  if (revealed instanceof Uint8Array) return approvalSecret(revealed)
   throw new AiException(
     `The approval secret must be at least ${APPROVAL_SECRET_MIN_BYTES} bytes long`,
     'E_AI_CONFIG_ERROR'
   )
+}
+
+/**
+ * Extract a secret value. `@poppinss/utils` `Secret` extractor is
+ * `release()`; `ApprovalSecret` uses `reveal()`. Both are accepted. `valueOf`/`toString` return `[redacted]`, never raw.
+ */
+export function secretRelease(value: unknown): unknown {
+  if (!value || typeof value !== 'object') return undefined
+  const obj = value as { release?: () => unknown; reveal?: () => unknown }
+  if (typeof obj.release === 'function') return obj.release()
+  if (typeof obj.reveal === 'function') return obj.reveal()
+  return undefined
+}
+
+/** Whether `value` is a secret-carrying object (`release()`/`reveal()`) — never serialize it in clear. */
+export function isSecretLike(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false
+  const obj = value as { release?: () => unknown; reveal?: () => unknown }
+  return typeof obj.release === 'function' || typeof obj.reveal === 'function'
 }
 
 /** Redact any secret value. Always `'[redacted]'`. Never reveals. Reuses `ApprovalSecret` redaction. */
@@ -93,6 +113,8 @@ function serializeValue(value: unknown, seen: WeakSet<object>): unknown {
   if (typeof value === 'object') {
     if (seen.has(value as object)) return undefined
     seen.add(value as object)
+    // `@poppinss/utils` `Secret`: `release()`; `ApprovalSecret`: `reveal()`.
+    if (isSecretLike(value)) return REDACTED_SECRET
     const toJSON = (value as { toJSON?: () => unknown }).toJSON
     if (typeof toJSON === 'function') {
       try {
@@ -105,7 +127,6 @@ function serializeValue(value: unknown, seen: WeakSet<object>): unknown {
     }
     if (value instanceof Date) return (value as Date).toISOString()
     if (Array.isArray(value)) return value.map((item) => serializeValue(item, seen))
-    if (typeof (value as { reveal?: () => unknown }).reveal === 'function') return REDACTED_SECRET
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       if (SECRET_KEY_RE.test(k)) out[k] = v === undefined ? undefined : REDACTED_SECRET
