@@ -1,0 +1,6 @@
+{{{
+  exports({ to: app.makePath('start/events.ts') })
+}}}
+import emitter from '@adonisjs/core/services/emitter'
+
+// Register event listeners. node ace make:ai-event <name> appends emitter.on("ai:…", …).

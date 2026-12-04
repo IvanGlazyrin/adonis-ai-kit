@@ -13,6 +13,8 @@ export { buildChainCandidates, runModelChain } from './model_chain.js'
 export { CREDENTIAL_ERROR_CLASSES } from '../error_classifier.js'
 export { attemptSideEffectHooks } from './side_effects.js'
 export type { AttemptSideEffectHooks } from './side_effects.js'
+export { sanitizeModelTestError, testLanguageModel } from './test_model.js'
+export type { ModelTestResult, ModelTestTarget, TestModelOptions } from './test_model.js'
 export type {
   ChainAttempt,
   ChainCandidate,

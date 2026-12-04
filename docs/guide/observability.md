@@ -86,6 +86,35 @@ buffer.attachSink({ emit: (event) => transport.send(event) })
 buffer.getCount('call:failed')
 ```
 
+## With `@adonisjs/transmit`
+
+`transmitObserver(transmit, channelFor)` (from `adonis-ai-kit/events`) broadcasts AI lifecycle events straight to Transmit channels:
+
+```ts
+import transmit from '@adonisjs/transmit/services/main'
+import { transmitObserver } from 'adonis-ai-kit/events'
+
+const scoped = ai.withDefaults({
+  onEvent: transmitObserver(transmit, (event) =>
+    typeof event.metadata?.sessionId === 'string' ? `sessions/${event.metadata.sessionId}` : null
+  ).emit,
+})
+```
+
+## Testing a model or credential at runtime
+
+Use `ai.testModel()` (or `testLanguageModel()` from `adonis-ai-kit/models`) to verify a configured provider, model ref, or user-supplied API key without affecting the `CircuitBreaker` or `CostTracker`. Errors are classified and secrets are redacted from `safeMessage`:
+
+```ts
+const check = await ai.testModel({
+  providerId: 'openai',
+  modelId: 'gpt-6-sol',
+  protocol: 'openai',
+  apiKey: userApiKey,
+})
+// { ok: true, provider: 'openai', model: 'gpt-6-sol', latencyMs: 312, response: 'OK' }
+```
+
 ## AI SDK telemetry
 
 `telemetry` on a call is passed to the AI SDK as is, for OpenTelemetry tracing:

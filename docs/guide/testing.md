@@ -96,3 +96,19 @@ for (const check of conversationStoreContract(() => new CustomStore())) {
   test(`conversation store: ${check.name}`, () => check.run())
 }
 ```
+
+---
+
+## Testing Live Connectivity (`ai.testModel`)
+
+To verify a configured provider, model ref, or user-supplied API key at runtime (for example behind a "Test connection" button in settings), use `ai.testModel()` or `testLanguageModel()` from `adonis-ai-kit/models`. It probes the model with `maxRetries: 0`, leaves the `CircuitBreaker` and `CostTracker` untouched, classifies failures, and redacts secrets from `safeMessage`:
+
+```ts
+const result = await ai.testModel({
+  providerId: 'openai',
+  modelId: 'gpt-6-sol',
+  protocol: 'openai',
+  apiKey: userApiKey,
+})
+// { ok: true, provider: 'openai', model: 'gpt-6-sol', latencyMs: 280, response: 'OK' }
+```

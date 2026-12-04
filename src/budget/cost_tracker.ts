@@ -5,6 +5,9 @@ import type {
   ModelPricing,
   TokenUsageDetails,
 } from './types.js'
+import { emitAiEvent } from '../events/agent_events.js'
+import type { AiObserver } from '../events/types.js'
+import type { TokenUsage } from '../types.js'
 import {
   DEFAULT_MODEL_PRICING,
   computeCost,
@@ -29,6 +32,11 @@ export interface CostTrackerOptions {
    * tracker never awaits it. A thrown error or a rejected promise is logged and never breaks the caller.
    */
   sink?: (record: AgentCostRecord) => void | Promise<void>
+  /**
+   * When set, every recorded entry is also reported as an `ai:cost` event (`cost` `AiEvent`) to this observer.
+   * `callId`/`runId`/`conversationId`/`owner` are read from `entry.metadata`. Observer errors are swallowed.
+   */
+  observer?: AiObserver
 }
 
 interface Aggregate {
@@ -73,6 +81,7 @@ export class CostTracker {
   private ringSize = 0
   private maxRecords: number
   private sink?: (record: AgentCostRecord) => void | Promise<void>
+  private observer?: AiObserver
 
   private byAgent = new Map<string, Aggregate>()
   private byModel = new Map<string, Aggregate>()
@@ -91,6 +100,7 @@ export class CostTracker {
     }
     this.maxRecords = max
     this.sink = opts.sink
+    this.observer = opts.observer
     if (opts.pricing) {
       this.setPricing(opts.pricing)
     }
@@ -169,7 +179,35 @@ export class CostTracker {
         this.logger?.warn?.('[CostTracker] Sink failed:', err)
       }
     }
+    if (this.observer) this.emitCost(record)
     return costUsd
+  }
+
+  /** Reports a recorded entry as an `ai:cost` event; observer errors are swallowed. */
+  private emitCost(record: AgentCostRecord): void {
+    const metadata = (record.metadata ?? {}) as Record<string, unknown>
+    const usage: TokenUsage = {
+      inputTokens: record.inputTokens,
+      outputTokens: record.outputTokens,
+      totalTokens: record.totalTokens,
+      cacheReadTokens: record.cacheReadTokens ?? 0,
+      cacheWriteTokens: record.cacheWriteTokens ?? 0,
+      reasoningTokens: record.reasoningTokens ?? 0,
+      promptTokens: record.inputTokens,
+      completionTokens: record.outputTokens,
+    }
+    const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+    void emitAiEvent(this.observer, {
+      type: 'cost',
+      callId: str(metadata.callId) ?? record.agentName ?? '',
+      agentName: record.agentName,
+      runId: str(metadata.runId) ?? '',
+      ...(str(metadata.conversationId) ? { conversationId: str(metadata.conversationId) } : {}),
+      ...(str(metadata.owner) ? { owner: str(metadata.owner) } : {}),
+      costUsd: record.costUsd,
+      usage,
+      durationMs: record.durationMs,
+    })
   }
 
   /**

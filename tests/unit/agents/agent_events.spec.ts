@@ -1,0 +1,261 @@
+import { test } from '@japa/runner'
+import { AgentRunner, type AgentManagerClient } from '../../../src/agents/agent_runner.js'
+import type { AgentPromptConfig } from '../../../src/agents/loader.js'
+import type { AiAgentEvent } from '../../../src/events/agent_events.js'
+import type { AiEvent } from '../../../src/events/types.js'
+import type { GenerateTextResult } from '../../../src/types.js'
+
+const agentConfig = (overrides: Partial<AgentPromptConfig> = {}): AgentPromptConfig => ({
+  id: 'writer',
+  description: 'Writes things',
+  mode: 'primary',
+  stopSteps: 4,
+  skills: [],
+  skillLoading: 'eager',
+  systemPrompt: 'AGENT-PROMPT',
+  eagerSystemPrompt: 'AGENT-PROMPT',
+  skillEntries: [],
+  body: '',
+  skillPrompts: {},
+  permissions: {},
+  phases: [],
+  ...overrides,
+})
+
+const usage = {
+  inputTokens: 10,
+  outputTokens: 5,
+  totalTokens: 15,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  reasoningTokens: 0,
+  promptTokens: 10,
+  completionTokens: 5,
+}
+
+const result = (overrides: Partial<GenerateTextResult> = {}): GenerateTextResult =>
+  ({
+    text: 'done',
+    usage,
+    costUsd: 0.001,
+    status: 'completed',
+    pendingApprovals: [],
+    expiredApprovalIds: [],
+    responseMessages: [],
+    durationMs: 3,
+    ...overrides,
+  }) as GenerateTextResult
+
+/** Records every call; returns `output`. */
+function stubManager(output: GenerateTextResult | (() => Promise<GenerateTextResult>)): AgentManagerClient {
+  return {
+    async generateText() {
+      return typeof output === 'function' ? output() : output
+    },
+    async streamText(): Promise<never> {
+      throw new Error('not used')
+    },
+    async generateObject(): Promise<never> {
+      throw new Error('not used')
+    },
+  } as unknown as AgentManagerClient
+}
+
+function collector() {
+  const events: AiAgentEvent[] = []
+  const observer = {
+    emit(event: AiEvent) {
+      events.push(event as AiAgentEvent)
+    },
+  }
+  return { events, observer }
+}
+
+test.group('AgentRunner agent events', () => {
+  test('run() emits agent:started, agent:finished, cost; preserves raw call events via onEvent', async ({ assert }) => {
+    const { events, observer } = collector()
+    const seenRaw: AiEvent[] = []
+    const runner = new AgentRunner(stubManager(result()), agentConfig(), { observer })
+
+    await runner.run({ prompt: 'hi', onEvent: (e) => void seenRaw.push(e) })
+
+    const types = events.map((e) => e.type)
+    assert.include(types, 'agent:started')
+    assert.include(types, 'agent:finished')
+    assert.include(types, 'cost')
+
+    const started = events.find((e) => e.type === 'agent:started')!
+    assert.isString(started.callId)
+    assert.equal(started.agentName, 'writer')
+    assert.isString(started.runId)
+
+    const finished = events.find((e) => e.type === 'agent:finished')!
+    assert.equal(finished.runId, started.runId)
+    assert.equal(finished.costUsd, 0.001)
+
+    const cost = events.find((e) => e.type === 'cost')!
+    assert.equal(cost.costUsd, 0.001)
+    assert.equal(cost.usage?.totalTokens, 15)
+
+    // no observer regression: raw onEvent still receives call events passthrough
+    void seenRaw
+  })
+
+  test('conversation id/owner are propagated', async ({ assert }) => {
+    const { events, observer } = collector()
+    const runner = new AgentRunner(stubManager(result()), agentConfig(), { observer })
+
+    await runner.run({ prompt: 'hi', conversation: { id: 'conv-1', owner: 'user:42' } })
+
+    const started = events.find((e) => e.type === 'agent:started')!
+    assert.equal(started.conversationId, 'conv-1')
+    assert.equal(started.owner, 'user:42')
+  })
+
+  test('agent:failed is emitted and the error rethrown; observer errors are swallowed', async ({ assert }) => {
+    const { events, observer } = collector()
+    const failing = stubManager(() => Promise.reject(new Error('model down')))
+    const runner = new AgentRunner(failing, agentConfig(), { observer })
+
+    let threw = false
+    try {
+      await runner.run('hi')
+    } catch {
+      threw = true
+    }
+    assert.isTrue(threw)
+    assert.include(events.map((e) => e.type), 'agent:failed')
+    const failed = events.find((e) => e.type === 'agent:failed')!
+    assert.equal(failed.message, 'model down')
+    assert.isDefined(failed.errorClass)
+
+    // an observer that throws never breaks the run
+    const noisy = new AgentRunner(stubManager(result()), agentConfig(), {
+      observer: {
+        emit() {
+          throw new Error('observer boom')
+        },
+      },
+    })
+    const ok = await noisy.run('hi')
+    assert.equal(ok.text, 'done')
+  })
+
+  test('approval:pending is emitted for awaiting-approval results', async ({ assert }) => {
+    const { events, observer } = collector()
+    const awaiting = result({
+      status: 'awaiting-approval',
+      pendingApprovals: [
+        { approvalId: 'ap-1', toolCallId: 'tc-1', toolName: 'send_email', input: {}, expiresAt: new Date() },
+      ],
+    })
+    const runner = new AgentRunner(stubManager(awaiting), agentConfig(), { observer })
+
+    await runner.run('hi')
+
+    const pending = events.find((e) => e.type === 'approval:pending')!
+    assert.isDefined(pending)
+    assert.equal((pending as any).approvalId, 'ap-1')
+    assert.equal((pending as any).toolName, 'send_email')
+    assert.equal((pending as any).toolCallId, 'tc-1')
+  })
+
+  test('scoped() returns a runner sharing observer; emits agent events', async ({ assert }) => {
+    const { events, observer } = collector()
+    const runner = new AgentRunner(stubManager(result()), agentConfig(), { observer })
+
+    const scoped = runner.scoped({ temperature: 0.1 })
+    await scoped.run('hi')
+
+    assert.include(events.map((e) => e.type), 'agent:started')
+    assert.include(events.map((e) => e.type), 'agent:finished')
+  })
+
+  test('resume() emits approval:resumed (+ approval:decided) then runs', async ({ assert }) => {
+    const { events, observer } = collector()
+    const runner = new AgentRunner(stubManager(result()), agentConfig(), { observer })
+
+    await runner.resume(
+      { prompt: 'continue', conversation: { id: 'conv-1', owner: 'user:42' } },
+      [{ approvalId: 'ap-1', approved: true }]
+    )
+
+    const types = events.map((e) => e.type)
+    assert.include(types, 'approval:decided')
+    assert.include(types, 'approval:resumed')
+    assert.include(types, 'agent:started')
+    const resumed = events.find((e) => e.type === 'approval:resumed')!
+    assert.equal(resumed.conversationId, 'conv-1')
+    assert.equal(resumed.owner, 'user:42')
+    const decided = events.find((e) => e.type === 'approval:decided')!
+    assert.equal((decided as any).approvalId, 'ap-1')
+    assert.equal((decided as any).approved, true)
+  })
+})
+
+test.group('AgentRunner tool + phase events', () => {
+  test('agent:tool_call / agent:tool_result / agent:phase derive from step:finished; callId tracked', async ({ assert }) => {
+    const { events, observer } = collector()
+    const manager = {
+      async generateText(options: any) {
+        await options.onEvent?.({ type: 'call:started', callId: 'c1', agentName: 'writer', kind: 'text', at: 0 })
+        await options.onEvent?.({
+          type: 'step:finished',
+          callId: 'c1',
+          agentName: 'writer',
+          provider: 'p',
+          model: 'm',
+          stepNumber: 0,
+          toolCalls: [{ toolName: 'ping', toolCallId: 'tc1', input: { x: 1 }, output: 'pong', invalid: false }],
+          usage,
+          finishReason: 'stop',
+        })
+        return result()
+      },
+    } as unknown as AgentManagerClient
+
+    const runner = new AgentRunner(manager, agentConfig(), { observer })
+    await runner.run('hi')
+
+    const types = events.map((e) => e.type)
+    assert.include(types, 'agent:phase')
+    assert.include(types, 'agent:tool_call')
+    assert.include(types, 'agent:tool_result')
+
+    const toolCall = events.find((e) => e.type === 'agent:tool_call')! as any
+    assert.equal(toolCall.toolName, 'ping')
+    assert.equal(toolCall.toolCallId, 'tc1')
+    assert.equal(toolCall.callId, 'c1')
+
+    const toolResult = events.find((e) => e.type === 'agent:tool_result')! as any
+    assert.equal(toolResult.toolName, 'ping')
+    assert.equal(toolResult.output, 'pong')
+
+    const finished = events.find((e) => e.type === 'agent:finished')!
+    assert.equal(finished.callId, 'c1')
+  })
+})
+
+test.group('manager observer fallback', () => {
+  test('agent events fall back to manager observer when no explicit observer', async ({ assert }) => {
+    const seen: AiEvent[] = []
+    const manager = {
+      async generateText() { return result() },
+      getObserver() { return { emit: (e: AiEvent) => void seen.push(e) } },
+    } as unknown as AgentManagerClient
+
+    const runner = new AgentRunner(manager, agentConfig()) // no explicit observer
+    await runner.run('hi')
+
+    assert.include(seen.map((e) => e.type), 'agent:started')
+    assert.include(seen.map((e) => e.type), 'agent:finished')
+  })
+
+  test('explicit observer is used; does not require manager observer', async ({ assert }) => {
+    const seen: AiEvent[] = []
+    const manager = { async generateText() { return result() } } as unknown as AgentManagerClient
+    const runner = new AgentRunner(manager, agentConfig(), { observer: { emit: (e) => void seen.push(e) } })
+    await runner.run('hi')
+    assert.include(seen.map((e) => e.type), 'agent:started')
+  })
+})

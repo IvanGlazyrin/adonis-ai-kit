@@ -14,14 +14,14 @@ import type {
 import type { AgentCostRecord, ModelPricing } from './budget/types.js'
 import type { ActionGuard, ToolPermission } from './guard/types.js'
 import type { ConfirmationService } from './guard/confirmation.js'
-import type { AcpProviderConfig } from './acp/types.js'
+import type { AcpPermissionPolicy, AcpProviderConfig } from './acp/types.js'
 import type { ModelResolver } from './models/catalog_resolver.js'
 import type { FallbackEvent } from './models/model_chain.js'
 import type { LanguageModelSource, ResolvedModel } from './models/types.js'
 import type { ConversationCallOptions, ConversationStore } from './conversations/types.js'
 import type { ApprovalSecret } from './approvals/secret.js'
 import type { McpConfig } from './mcp/types.js'
-import type { AiEvent } from './events/types.js'
+import type { AiEvent, AiObserver } from './events/types.js'
 import type { CallBudget } from './budget/call_budget.js'
 import type { ApprovalMode, PendingApproval } from './approvals/types.js'
 
@@ -74,6 +74,8 @@ export interface BaseProviderConfig {
   defaultModel?: string
   headers?: Record<string, string>
   baseURL?: string
+  /** Custom HTTP transport for this provider's requests (overrides `AiConfig.fetch`). */
+  fetch?: typeof fetch
 }
 
 export interface OpenAIProviderConfig extends BaseProviderConfig {
@@ -229,8 +231,32 @@ export interface AiConfig {
    * @deprecated Not used; will be removed in 2.0.
    */
   logging?: boolean
-  /** Resolves string entries of a call's `models` chain. Required to use model references there. */
-  resolver?: ModelResolver
+  /**
+   * Resolves string entries of a call's `models` chain. Set to `'catalog'` to use the manager's built-in
+   * `ModelsDevSource` and configured provider keys/URLs; omit to require explicit `ResolvedModel` entries.
+   */
+  resolver?: ModelResolver | 'catalog'
+  /**
+   * Ordered chain of models (`ResolvedModel` or string refs) used when a call specifies neither `models`
+   * nor an explicit `provider` / `model`. When absent or empty, `default` and `fallbackCascade` are used.
+   */
+  defaultModels?: Array<ResolvedModel | string>
+  /**
+   * Default `fetch` transport for provider SDK requests, `LanguageModelFactory` chains, and `models.dev`
+   * catalog downloads (for example an undici `fetch` configured with a proxy dispatcher).
+   */
+  fetch?: typeof fetch
+  /** Per-request timeout in ms for `LanguageModelFactory` chains. Default: 180_000. */
+  timeoutMs?: number
+  /** Defaults for ACP drivers created lazily by `LanguageModelFactory`. */
+  acp?: {
+    permissionPolicy?: AcpPermissionPolicy
+    inheritEnv?: boolean
+    shareDriver?: boolean
+    env?: Record<string, string>
+  }
+  /** Default `jsonRecovery` setting for calls that pass `schema`. Default: false. */
+  jsonRecovery?: boolean
   /**
    * Builds language models for `models` chains. Defaults to a `LanguageModelFactory` created lazily;
    * `fakeLanguageModels()` (from `adonis-ai-kit/testing`) is a test replacement.
@@ -343,7 +369,7 @@ export interface PromptCacheOptions {
   tools?: CacheTtl
 }
 
-export interface GenerateTextOptions extends ModelChainCallOptions {
+export interface GenerateTextOptions<T = unknown> extends ModelChainCallOptions {
   prompt?: string
   messages?: ModelMessage[]
   system?: string
@@ -366,7 +392,7 @@ export interface GenerateTextOptions extends ModelChainCallOptions {
   /** Custom stop condition(s) for the tool loop. Takes precedence over `maxSteps`. */
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[]
   /** Structured output schema; the parsed value is exposed as `output`. Works together with `tools`. */
-  schema?: z.ZodType
+  schema?: z.ZodType<T>
   /** Provider call retries performed by the AI SDK (SDK default applies when omitted). */
   maxRetries?: number
   /** Called after every model step. Callback errors are logged and ignored. */
@@ -419,7 +445,7 @@ export interface GenerateTextOptions extends ModelChainCallOptions {
   budget?: CallBudget
 }
 
-export interface GenerateTextResult {
+export interface GenerateTextResult<T = unknown> {
   text: string
   usage: TokenUsage
   costUsd?: number
@@ -430,7 +456,7 @@ export interface GenerateTextResult {
   toolResults?: unknown[]
   steps?: unknown[]
   /** Parsed structured output, present when `schema` was given. */
-  output?: unknown
+  output?: T
   /** Provider response metadata (`result.response` of the AI SDK). */
   rawResponse?: unknown
   /** The messages the model produced in this call (assistant and tool messages). */
@@ -446,7 +472,7 @@ export interface GenerateTextResult {
   durationMs: number
 }
 
-export interface StreamTextOptions extends GenerateTextOptions {
+export interface StreamTextOptions<T = unknown> extends GenerateTextOptions<T> {
   /** Called for every text delta once the stream is consumed. */
   onChunk?: (chunk: string) => void
   onFinish?: (result: { text: string; usage: TokenUsage; costUsd?: number }) => void
@@ -454,7 +480,7 @@ export interface StreamTextOptions extends GenerateTextOptions {
 
 export type AiStreamPart = TextStreamPart<ToolSet>
 
-export interface StreamTextResult {
+export interface StreamTextResult<T = unknown> {
   textStream: AsyncIterable<string>
   fullStream: AsyncIterable<AiStreamPart>
   provider: string
@@ -466,7 +492,7 @@ export interface StreamTextResult {
    * stream fails or is aborted, or when the output does not match the schema. With `schema`, the stream
    * is consumed to completion in the background so this settles even if nothing else reads the stream.
    */
-  output: Promise<unknown>
+  output: Promise<T | undefined>
   toTextStreamResponse(headers?: Record<string, string>): Response
   /** AI SDK UI message stream (compatible with `useChat`). */
   toUIMessageStreamResponse(
@@ -474,7 +500,7 @@ export interface StreamTextResult {
   ): Response
   /** @deprecated `toDataStreamResponse` was removed in AI SDK v5; alias of `toUIMessageStreamResponse`. */
   toDataStreamResponse(headers?: Record<string, string>): Response
-  consume(): Promise<GenerateTextResult>
+  consume(): Promise<GenerateTextResult<T>>
   /** Cancels the underlying generation (e.g. when the HTTP client disconnected). */
   abort(reason?: unknown): void
   rawStream: AiStreamTextResult<ToolSet, any, any>
@@ -514,13 +540,42 @@ export interface GenerateObjectResult<T> {
   durationMs: number
 }
 
+/** Default call options bound onto a scoped manager via `ai.withDefaults(...)`. */
+export interface AiDefaults {
+  models?: Array<ResolvedModel | string>
+  provider?: string
+  model?: string
+  agentName?: string
+  temperature?: number
+  maxOutputTokens?: number
+  tools?: ToolSet
+  toolPermissions?: Record<string, ToolPermission>
+  toolGuard?: ToolGuardOptions
+  maxSteps?: number
+  stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[]
+  budget?: CallBudget
+  conversation?: ConversationCallOptions
+  approvals?: ApprovalMode
+  jsonRecovery?: boolean
+  promptCache?: PromptCacheOptions
+  fallbackOnCredentialErrors?: boolean
+  onEvent?: (event: AiEvent) => void | Promise<void>
+  onFallback?: (event: FallbackEvent) => unknown
+  abortSignal?: AbortSignal
+  metadata?: Record<string, unknown>
+  providerOptions?: ProviderOptions
+  /** Receives `AiEvent`s, including agent-pipeline events, for every call in this scope. */
+  observer?: AiObserver
+}
+
 export interface StreamAIOptions {
   /**
-   * `sse`  - legacy `event: message` frames with JSON `{type:'chunk',text}` and a `[DONE]` sentinel
-   * `ui`   - AI SDK UI message stream (use with `useChat`)
-   * `text` - raw text chunks
+   * `sse`    - legacy `event: message` frames with JSON `{type:'chunk',text}` and a `[DONE]` sentinel
+   * `events` - SSE frames for text deltas, tool calls, tool results, finish metadata and errors (`fullStream`)
+   * `ui`     - AI SDK UI message stream (use with `useChat`)
+   * `text`   - raw text chunks
    */
-  mode?: 'sse' | 'ui' | 'text'
+  mode?: 'sse' | 'events' | 'ui' | 'text'
   event?: string
   onChunk?: (chunk: string) => void
   onFinish?: (fullText: string) => void

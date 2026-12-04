@@ -1,4 +1,5 @@
 import { generateText, Output, type LanguageModel, type StopCondition, type ToolSet } from 'ai'
+import type { z } from 'zod'
 import type { AgentLoader, AgentPromptConfig } from './agents/loader.js'
 import { AgentRunner, type AgentRunnerOptions } from './agents/agent_runner.js'
 import { ApprovalSignatureError } from './approvals/errors.js'
@@ -11,6 +12,7 @@ import { CallEvents, deliverEvent, observerSink } from './call_events.js'
 import { type ModelsDevSource, resolveCatalogProviderId } from './catalog/source.js'
 import { CircuitBreaker } from './circuit_breaker.js'
 import { Conversations, type ConversationTurn } from './conversations/conversations.js'
+import { classifyErrorClass } from './error_classifier.js'
 import { AiException, BudgetExceededError, ProviderConfigError } from './errors.js'
 import type { AiObserver } from './events/types.js'
 import { ConfirmationService } from './guard/confirmation.js'
@@ -37,17 +39,30 @@ import {
   withHistory,
   withJsonRecovery,
 } from './manager/call_helpers.js'
-import { createChatBuilder } from './manager/chat_builder.js'
+import { createChatBuilder, type ChatBuilder } from './manager/chat_builder.js'
 import { type AttemptContext, type ChainRequest, executeWithFallback } from './manager/fallback.js'
+import { ScopedAiManager } from './manager/scoped_manager.js'
 import { createDriver as buildDriver } from './manager/sdk_drivers.js'
 import { runStreamCall } from './manager/stream_call.js'
 import { type ApprovalContext, type AttemptState, approvalExecution as runApprovalExecution, toolPermission } from './manager/tool_preparation.js'
 import type { ToolDefinition } from './guard/types.js'
 import { McpTools } from './mcp/mcp_tools.js'
-import { LanguageModelFactory, type LanguageModelSource } from './models/index.js'
+import {
+  CatalogModelResolver,
+  LanguageModelFactory,
+  sanitizeModelTestError,
+  testLanguageModel,
+  type LanguageModelSource,
+  type ModelResolver,
+  type ModelTestResult,
+  type ModelTestTarget,
+  type ResolvedModel,
+  type TestModelOptions,
+} from './models/index.js'
 import { validatePromptCache } from './prompt_cache.js'
 import type {
   AiConfig,
+  AiDefaults,
   AiDriver,
   GenerateObjectOptions,
   GenerateObjectResult,
@@ -121,6 +136,7 @@ export class AiManager {
   private drivers: Map<string, Promise<AiDriver>> = new Map()
   private pricingWarmups: Map<string, Promise<void>> = new Map()
   private lazyLanguageModels?: LanguageModelFactory
+  private lazyModelResolver?: ModelResolver
   private conversationService?: Conversations
   private approvalSecret?: ApprovalSecret
   private mcpTools?: McpTools
@@ -204,6 +220,11 @@ export class AiManager {
     if (!budget?.enforce) return undefined
     if (budget.maxTokensPerRequest === undefined && budget.maxCostPerRequestUsd === undefined) return undefined
     return stopOnBudget({ maxTokens: budget.maxTokensPerRequest, maxCostUsd: budget.maxCostPerRequestUsd }, this.costTracker)
+  }
+
+  /** The manager-level observer raw `ai:*` events go to. */
+  getObserver(): AiObserver | undefined {
+    return this.observer
   }
 
   /** The events of a new call, sent to the call's `onEvent` and to the manager's observer. */
@@ -378,9 +399,56 @@ export class AiManager {
       this.config.languageModels ??
       (this.lazyLanguageModels ??= new LanguageModelFactory({
         logger: this.logger,
-        acp: { confirmation: this.confirmation },
+        timeoutMs: this.config.timeoutMs,
+        fetch: this.config.fetch,
+        acp: { ...this.config.acp, confirmation: this.confirmation },
       }))
     )
+  }
+
+  private get modelResolver(): ModelResolver | undefined {
+    if (typeof this.config.resolver === 'object' && this.config.resolver !== null) {
+      return this.config.resolver
+    }
+    if (this.config.resolver !== 'catalog') return undefined
+    return (this.lazyModelResolver ??= this.buildCatalogResolver())
+  }
+
+  private findProviderConfig(catalogProviderId: string): ProviderConfig | undefined {
+    if (Object.hasOwn(this.config.providers, catalogProviderId)) {
+      return this.config.providers[catalogProviderId]
+    }
+    for (const cfg of Object.values(this.config.providers)) {
+      if (resolveCatalogProviderId(cfg.driver) === catalogProviderId) return cfg
+    }
+    return undefined
+  }
+
+  private buildCatalogResolver(): ModelResolver {
+    const inner = new CatalogModelResolver({
+      catalog: { load: () => this.catalog.load() },
+      explicitProvider: () => {
+        const def = this.config.default
+        const driver = this.config.providers[def]?.driver
+        if (driver === 'acp' || driver === 'custom') return def
+        return resolveCatalogProviderId(driver ?? def)
+      },
+      acp: this.config.acp?.env
+        ? { getEnv: (key) => this.config.acp?.env?.[key] ?? process.env[key] }
+        : undefined,
+    })
+    return {
+      resolve: async (ref) => {
+        const resolved = await inner.resolve(ref)
+        const pConfig = this.findProviderConfig(resolved.providerID)
+        if (!pConfig || pConfig.driver === 'acp' || pConfig.driver === 'custom') return resolved
+        const apiKey = (pConfig as { apiKey?: string }).apiKey ?? resolved.apiKey
+        const apiUrl = pConfig.baseURL ?? resolved.apiUrl
+        const headers =
+          resolved.headers || pConfig.headers ? { ...resolved.headers, ...pConfig.headers } : undefined
+        return { ...resolved, apiKey, apiUrl, headers }
+      },
+    }
   }
 
   /** Starts loading catalog pricing for a model in the background (deduplicated). */
@@ -420,6 +488,7 @@ export class AiManager {
         circuitBreaker: this.circuitBreaker,
         costTracker: this.costTracker,
         languageModels: () => this.languageModels,
+        resolver: () => this.modelResolver,
         use: (name) => this.use(name),
         warmPricing: (provider, model) => this.warmPricing(provider, model),
         recordCost: (agent, provider, model, usage, durationMs, pricingReady, metadata) =>
@@ -508,8 +577,20 @@ export class AiManager {
   }
 
   /** Generates text using the configured LLM provider with fallback, budget accounting, and tool guard. */
-  async generateText(options: GenerateTextOptions): Promise<GenerateTextResult> {
-    return this.observedTextTurn(options)
+  generateText<T>(
+    options: GenerateTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
+  ): Promise<GenerateTextResult<T> & { output: T }>
+  generateText<T>(options: GenerateTextOptions<T> & { schema: z.ZodType<T> }): Promise<GenerateTextResult<T>>
+  generateText(options: GenerateTextOptions): Promise<GenerateTextResult>
+  async generateText<T = unknown>(options: GenerateTextOptions<T>): Promise<GenerateTextResult<T>> {
+    return this.observedTextTurn(this.withConfigDefaults(options) as GenerateTextOptions) as Promise<
+      GenerateTextResult<T>
+    >
+  }
+
+  private withConfigDefaults<O extends { jsonRecovery?: boolean }>(options: O): O {
+    if (options.jsonRecovery !== undefined || this.config.jsonRecovery === undefined) return options
+    return { ...options, jsonRecovery: this.config.jsonRecovery }
   }
 
   /** A text turn with its call events: `call:started`, then exactly one `call:completed` or `call:failed`. */
@@ -619,13 +700,24 @@ export class AiManager {
    * method returns, so they trigger fallback and the HTTP layer can still send proper headers.
    * Token usage is recorded when the stream ends or is aborted.
    */
-  async streamText(options: StreamTextOptions): Promise<StreamTextResult> {
-    const events = this.callEventsFor(options)
-    events.started('stream', options.metadata)
+  streamText<T>(
+    options: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
+  ): Promise<
+    StreamTextResult<T> & {
+      output: Promise<T>
+      consume(): Promise<GenerateTextResult<T> & { output: T }>
+    }
+  >
+  streamText<T>(options: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  streamText(options: StreamTextOptions): Promise<StreamTextResult>
+  async streamText<T = unknown>(options: StreamTextOptions<T>): Promise<StreamTextResult<T>> {
+    const resolvedOptions = this.withConfigDefaults(options)
+    const events = this.callEventsFor(resolvedOptions)
+    events.started('stream', resolvedOptions.metadata)
     let budgetHold: CallBudgetHold | undefined
     try {
-      budgetHold = this.openBudget(options)
-      return await runStreamCall(
+      budgetHold = this.openBudget(resolvedOptions)
+      return (await runStreamCall(
         {
           logger: this.logger,
           circuitBreaker: this.circuitBreaker,
@@ -639,10 +731,10 @@ export class AiManager {
           warnIfOverBudget: (agent, tokens, cost) => this.warnIfOverBudget(agent, tokens, cost),
           buildTextParams: (opts, lm, state, signal, approval) => this.buildTextParams(opts, lm, state, signal, approval),
         },
-        options,
+        resolvedOptions,
         events,
         budgetHold
-      )
+      )) as StreamTextResult<T>
     } catch (err) {
       events.failed(err)
       // The stream never started, so nothing else will settle the hold.
@@ -656,12 +748,13 @@ export class AiManager {
    * (via `generateText` with `Output.object`, as `generateObject` is deprecated in AI SDK v7).
    */
   async generateObject<T>(options: GenerateObjectOptions<T>): Promise<GenerateObjectResult<T>> {
-    const events = this.callEventsFor(options)
+    const resolvedOptions = this.withConfigDefaults(options)
+    const events = this.callEventsFor(resolvedOptions)
     events.started('object')
     let budgetHold: CallBudgetHold | undefined
     try {
-      budgetHold = this.openBudget(options)
-      const generated = await this.generateObjectCall(options, events, budgetHold)
+      budgetHold = this.openBudget(resolvedOptions)
+      const generated = await this.generateObjectCall(resolvedOptions, events, budgetHold)
       events.completed({
         provider: generated.provider,
         model: generated.model,
@@ -765,17 +858,81 @@ export class AiManager {
     return { result, provider, model, usage, durationMs, costUsd }
   }
 
-  /** Fluent conversation builder (Laravel AI / Prism syntax style). */
-  chat() {
-    return createChatBuilder({
-      generateText: (opts) => this.generateText(opts),
-      streamText: (opts) => this.streamText(opts),
+  /**
+   * Returns a lightweight scoped view of this manager with bound default call options (such as a
+   * per-user `models` chain, `budget`, `conversation`, or `onEvent`). Shares the same circuit
+   * breaker, cost tracker, tool registry, catalog, and drivers.
+   */
+  withDefaults(defaults: AiDefaults): ScopedAiManager {
+    return new ScopedAiManager(this, defaults)
+  }
+
+  /**
+   * Probes a model or user-supplied credential without affecting the circuit breaker or cost tracker.
+   * Errors are classified and secrets are redacted from `safeMessage`.
+   */
+  async testModel(
+    target: ResolvedModel | ModelTestTarget | string,
+    options: Omit<TestModelOptions, 'factory' | 'resolver'> = {}
+  ): Promise<ModelTestResult> {
+    if (typeof target !== 'string') {
+      return testLanguageModel(target, { ...options, factory: this.languageModels })
+    }
+    if (typeof this.config.resolver !== 'object' || this.config.resolver === null) {
+      const [head, ...rest] = target.split('/')
+      const configuredName = Object.hasOwn(this.config.providers, target)
+        ? target
+        : target.includes('/') && Object.hasOwn(this.config.providers, head)
+          ? head
+          : undefined
+      if (configuredName) {
+        const modelName = configuredName === target ? undefined : rest.join('/')
+        const providerCfg = this.config.providers[configuredName]
+        const providerSecret =
+          providerCfg && 'apiKey' in providerCfg && typeof providerCfg.apiKey === 'string'
+            ? providerCfg.apiKey
+            : undefined
+        try {
+          const driver = await this.use(configuredName)
+          return await testLanguageModel(
+            { providerID: configuredName, modelID: modelName ?? driver.defaultModel, apiKey: providerSecret },
+            {
+              ...options,
+              factory: { create: async () => driver.getModel(modelName), shutdown: async () => {} },
+            }
+          )
+        } catch (err) {
+          const rawMessage = err instanceof Error ? err.message : String(err)
+          return {
+            ok: false,
+            provider: configuredName,
+            model: modelName ?? 'default',
+            latencyMs: 0,
+            errorClass: classifyErrorClass(err),
+            safeMessage: sanitizeModelTestError(rawMessage, [providerSecret]),
+          }
+        }
+      }
+    }
+    return testLanguageModel(target, {
+      ...options,
+      factory: this.languageModels,
+      resolver: this.modelResolver ?? this.buildCatalogResolver(),
     })
+  }
+
+  /** Fluent conversation builder (Laravel AI / Prism syntax style). */
+  chat(): ChatBuilder {
+    return createChatBuilder(this)
   }
 
   /** Driver factory for OpenAI, Anthropic, Google/Gemini, Groq, Ollama, ACP, and Custom providers. */
   private async createDriver(name: string, config: ProviderConfig): Promise<AiDriver> {
-    return buildDriver(name, config, { logger: this.logger, confirmation: this.confirmation })
+    return buildDriver(name, config, {
+      logger: this.logger,
+      confirmation: this.confirmation,
+      fetch: this.config.fetch,
+    })
   }
 
   private approvalExecution(tool: ToolDefinition, run: ApprovalRun): ToolDefinition {

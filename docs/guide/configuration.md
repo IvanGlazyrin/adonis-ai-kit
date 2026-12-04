@@ -58,7 +58,11 @@ export default defineConfig({
 | `budget` | `pricing` (USD per 1M tokens per model), `defaultAgentName`, `sink` (called with every cost record, may be async, never awaited) and `maxRecords` (records kept in memory, `0` keeps aggregates only; see [Persisting cost records](/guide/budget-and-cost#persisting-cost-records)). `maxTokensPerRequest` and `maxCostPerRequestUsd` only log a warning when a call goes over them; they do not stop it (see [Token Budget](/guide/budget-and-cost)) |
 | `catalog` | models.dev settings: `preferCache`, `cachePath`, `overridePath`, `ttlMs`, `autoPricing`, `systemProviders` |
 | `agentConfigsDir` / `agentSkillsDir` | Agent manifests and skills (default `resources/agent-configs`, `resources/agent-skills`) |
-| `resolver` / `languageModels` | Resolve and build entries of `models` chains |
+| `resolver` / `languageModels` | Resolve and build entries of `models` chains (`resolver: 'catalog'` wires the built-in `ModelsDevSource` and configured provider keys/URLs automatically) |
+| `defaultModels` | Default dynamic model chain (`Array<ResolvedModel \| string>`) used when a call omits `models`, `provider`, and `model` |
+| `fetch` / `timeoutMs` | Custom `fetch` transport (e.g. an undici proxy dispatcher) and timeout in ms (default `180_000`) for SDK providers, `models.dev` catalog downloads, and `LanguageModelFactory` |
+| `acp` | Default `permissionPolicy`, `inheritEnv`, `shareDriver`, and `env` for ACP drivers created lazily by `LanguageModelFactory` |
+| `jsonRecovery` | Default `jsonRecovery` flag for calls that pass `schema` (default `false`) |
 | `conversations` | `{ store }`, a `ConversationStore` (default: in memory) |
 | `mcp` | MCP servers whose tools are registered in the `ToolRegistry` |
 | `approvals` | `mode`, `secret`, `ttlMs`, `allowVolatileStore` for `ask` tools |
@@ -211,7 +215,7 @@ const result = await ai.generateText({
 - `fromModel` and `toModel` in `onFallback` are breaker keys: the `credentialKey` when the model has one, otherwise `provider/model`.
 - Entries are tried in order. Retryable failures (429, 5xx, network) and entries that cannot be attempted (missing provider package, config error, open breaker) move on to the next entry. So do 401, 403 and 402, which are about the entry's key (see [Credential errors in model chains](/guide/resilience-and-fallbacks#credential-errors-in-model-chains)). Bad requests, caller aborts and any failure after a tool has run are thrown as they are, and a retryable failure of an ACP agent is thrown as `AcpCallFailedError`. `streamText` falls back on errors before the first chunk.
 - Each entry has its own circuit breaker, keyed by `credentialKey` when present, so one bad tenant key does not block the others.
-- String entries need `config.resolver` (for example a `CatalogModelResolver`); without one a `ProviderConfigError` is thrown.
+- String entries need `config.resolver` (`'catalog'` or a `CatalogModelResolver`); without one a `ProviderConfigError` is thrown.
 - Models are built by `config.languageModels` (a `LanguageModelFactory`). When it is absent, a default one is created lazily. `manager.shutdown()` shuts it down, which stops ACP agents.
 - `schema`, `stopWhen`, `maxRetries` and `onStepFinish` work on the chain path too. An empty `models` array uses the provider cascade.
 - `npm` can be any of the built-in provider packages: `@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`, `@ai-sdk/google-vertex`, `@ai-sdk/azure`, `@ai-sdk/amazon-bedrock`, `@ai-sdk/groq`, `@ai-sdk/mistral`, `@ai-sdk/cohere`, `@ai-sdk/xai`, `@ai-sdk/cerebras`, `@ai-sdk/deepinfra`, `@ai-sdk/togetherai`, `@ai-sdk/perplexity`, `@ai-sdk/gateway`, `@ai-sdk/vercel`, `@ai-sdk/openai-compatible`, `@openrouter/ai-sdk-provider`, `@gitlab/gitlab-ai-provider`. Register others with `ProviderFactoryRegistry.register()`.

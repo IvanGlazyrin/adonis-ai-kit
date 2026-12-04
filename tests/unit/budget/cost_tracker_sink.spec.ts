@@ -52,3 +52,27 @@ test.group('CostTracker sink', () => {
     assert.equal(tracker.getTotalCalls(), 1)
   })
 })
+
+test.group('CostTracker ai:cost observer', () => {
+  test('record reports an ai:cost event to observer; observer errors are swallowed', async ({ assert }) => {
+    const events: any[] = []
+    const tracker = new CostTracker({
+      observer: { emit: (event) => { events.push(event); throw new Error('observer boom') } },
+    })
+
+    tracker.record({ ...entry, metadata: { callId: 'c1', runId: 'r1', conversationId: 'conv', owner: 'user:42', provider: 'p' } })
+    await new Promise<void>((resolve) => setImmediate(resolve))
+
+    const cost = events.find((e) => e.type === 'cost')
+    assert.isDefined(cost)
+    assert.equal(cost.callId, 'c1')
+    assert.equal(cost.runId, 'r1')
+    assert.equal(cost.agentName, 'a')
+    assert.equal(cost.conversationId, 'conv')
+    assert.equal(cost.owner, 'user:42')
+    assert.isNumber(cost.costUsd)
+    assert.equal(cost.usage.totalTokens, 2)
+    assert.equal(cost.durationMs, 1)
+    assert.equal(tracker.getTotalCalls(), 1)
+  })
+})

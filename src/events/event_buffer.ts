@@ -35,7 +35,7 @@ export class EventBuffer<E extends { type: string }> implements EventSink<E> {
   emit(event: E): void {
     this.counters.set(event.type, (this.counters.get(event.type) ?? 0) + 1)
     if (this.sink) {
-      this.sink.emit(event)
+      this.deliverToSink(event)
       return
     }
     if (this.queue.length >= this.maxQueueSize) {
@@ -59,7 +59,16 @@ export class EventBuffer<E extends { type: string }> implements EventSink<E> {
     }
     const queued = this.queue
     this.queue = []
-    for (const event of queued) sink.emit(event)
+    for (const event of queued) this.deliverToSink(event, sink)
+  }
+
+  /** A sink that throws is logged and never breaks the caller; remaining events are still delivered. */
+  private deliverToSink(event: E, sink: EventSink<E> = this.sink as EventSink<E>): void {
+    try {
+      sink.emit(event)
+    } catch (err) {
+      this.logger?.warn(`[EventBuffer] Sink failed for ${event.type}: ${String(err)}`)
+    }
   }
 
   getCount(type: string): number {

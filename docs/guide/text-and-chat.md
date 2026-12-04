@@ -109,3 +109,38 @@ const { object } = await ai.generateObject({
   jsonRecovery: true,
 })
 ```
+
+You can also pass `schema` directly to `ai.generateText()` and `ai.streamText()` (which also support `tools` in the same call); `response.output` is inferred from the Zod schema.
+
+---
+
+## Scoped Clients (`ai.withDefaults`) & Fluent Builder (`ai.chat`)
+
+Bind per-user or per-request defaults (such as a dynamic `models` chain, `budget`, `conversation`, `onEvent`, or `metadata`) once and pass the scoped client into services or agents. It shares the manager's circuit breaker, cost tracker, tool registry, and catalog:
+
+```ts
+const scoped = ai.withDefaults({
+  models: userModelChain,
+  budget: { enforcer },
+  conversation: { id: conv.id, owner: String(user.id) },
+  metadata: { userId: user.id },
+})
+
+const reply = await scoped.generateText({ prompt: 'Summarize open positions.' })
+const agent = await scoped.agent('analyst') // inherits scoped defaults
+```
+
+For multi-turn or fluent calls, `ai.chat()` supports `.models()`, `.schema()`, `.maxSteps()`, `.budget()`, `.conversation()`, `.jsonRecovery()`, `.promptCache()`, `.onEvent()`, `.generate()`, and `.stream()`:
+
+```ts
+const result = await ai
+  .chat()
+  .models(['openai/gpt-6-sol', 'anthropic/claude-sonnet-5-5'])
+  .system('Extract metrics as JSON.')
+  .user('Latency is 42ms, errors 0.')
+  .schema(z.object({ latencyMs: z.number(), errors: z.number() }))
+  .jsonRecovery()
+  .generate()
+
+console.log(result.output.latencyMs)
+```

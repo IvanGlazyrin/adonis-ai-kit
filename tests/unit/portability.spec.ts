@@ -11,7 +11,7 @@ const ADONIS_ALLOWED = ['host_paths.ts', 'response_macro.ts', `lucid${sep}`, `ad
 const SELF_CONTAINED: Record<string, string[]> = {
   // ErrorClass is a type-only import: copying the folder elsewhere needs that one union type.
   events: ['../logger.js', '../types.js', '../error_classifier.js'],
-  budget: ['../logger.js', '../types.js'],
+  budget: ['../logger.js', '../types.js', '../events/agent_events.js', '../events/types.js'],
 }
 
 function sourceFiles(dir: string): string[] {

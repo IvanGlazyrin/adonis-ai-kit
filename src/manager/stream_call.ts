@@ -54,12 +54,12 @@ export interface StreamCallDeps {
 }
 
 /** `streamText` without the call's start and early-failure events. The stream reports how it ended. */
-export async function runStreamCall(
+export async function runStreamCall<T = unknown>(
   deps: StreamCallDeps,
-  options: StreamTextOptions,
+  options: StreamTextOptions<T>,
   events: CallEvents,
   budgetHold?: CallBudgetHold
-): Promise<StreamTextResult> {
+): Promise<StreamTextResult<T>> {
   validatePromptCache(options)
   assertPromptIsString(options.prompt)
   assertNoApprovalParts(options.messages)
@@ -74,6 +74,7 @@ export async function runStreamCall(
     status: 'completed',
     pendingApprovals: [],
   }
+  let committedConversation: { id: string; version: number } | undefined
 
   const controller = new AbortController()
   const signal = options.abortSignal
@@ -83,6 +84,10 @@ export async function runStreamCall(
   let settleUsage: (usage: TokenUsage) => void = () => {}
   const usagePromise = new Promise<TokenUsage>((resolve) => {
     settleUsage = resolve
+  })
+  let settleCostUsd: (costUsd: number | undefined) => void = () => {}
+  const costUsdPromise = new Promise<number | undefined>((resolve) => {
+    settleCostUsd = resolve
   })
 
   const { result: raw, provider, model } = await deps.executeWithFallback(
@@ -126,11 +131,13 @@ export async function runStreamCall(
           budgetHold?.close()
           if (turn && completedMessages) {
             try {
-              await turn.commit(completedMessages, { state: commitState })
+              const version = await turn.commit(completedMessages, { state: commitState })
+              committedConversation = { id: turn.id, version }
             } catch (err) {
               deps.logger?.error?.(`[AiManager] Conversation "${turn.id}" was not stored: ${String(err)}`)
             }
           }
+          settleCostUsd(costUsd)
           settleUsage(usage)
           try {
             options.onFinish?.({ text, usage, costUsd })
@@ -224,7 +231,9 @@ export async function runStreamCall(
   )
 
   // Without a schema the SDK's `output` rejects; expose `undefined` instead.
-  const output: Promise<unknown> = options.schema ? Promise.resolve(raw.output) : Promise.resolve(undefined)
+  const output: Promise<T | undefined> = options.schema
+    ? (Promise.resolve(raw.output) as Promise<T | undefined>)
+    : Promise.resolve(undefined)
   output.catch(() => {}) // a never-read rejection must not surface as unhandled
 
   return {
@@ -238,13 +247,27 @@ export async function runStreamCall(
     toUIMessageStreamResponse: (opts) => raw.toUIMessageStreamResponse(opts),
     toDataStreamResponse: (headers) => raw.toUIMessageStreamResponse({ headers }),
     consume: async () => {
-      const text = await raw.text
-      const usage = await usagePromise
+      const [text, usage, finishReason, toolCalls, toolResults, steps, costUsd] = await Promise.all([
+        raw.text,
+        usagePromise,
+        raw.finishReason,
+        raw.toolCalls,
+        raw.toolResults,
+        raw.steps,
+        costUsdPromise,
+      ])
+      const parsedOutput = streamOutcome.status === 'awaiting-approval' ? undefined : await output
       return {
         text,
         usage,
-        finishReason: (await raw.finishReason) ?? 'stop',
+        costUsd,
+        finishReason: finishReason ?? 'stop',
+        toolCalls,
+        toolResults,
+        steps,
+        output: parsedOutput,
         responseMessages: streamResponseMessages,
+        conversation: committedConversation,
         status: streamOutcome.status,
         pendingApprovals: streamOutcome.pendingApprovals,
         expiredApprovalIds: [],

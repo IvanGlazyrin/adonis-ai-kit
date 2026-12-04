@@ -100,7 +100,8 @@ export default defineConfig({
         items: [
           { text: 'Failover & Circuit Breaker', link: '/guide/resilience-and-fallbacks' },
           { text: 'Token Budget & Live Cost', link: '/guide/budget-and-cost' },
-          { text: 'Events & Observability', link: '/guide/observability' },
+          { text: 'Events { text: 'Events & Observability', link: '/guide/observability' }, Observability', link: '/guide/observability' },
+          { text: 'Events', link: '/guide/events' },
           { text: 'Live Catalog (models.dev)', link: '/guide/catalog' },
         ],
       },

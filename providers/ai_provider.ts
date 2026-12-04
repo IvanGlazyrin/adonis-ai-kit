@@ -17,9 +17,22 @@ declare module '@adonisjs/core/types' {
     'ai:attempt:started': AiEventOf<'attempt:started'>
     'ai:step:finished': AiEventOf<'step:finished'>
     'ai:fallback': AiEventOf<'fallback'>
+    /** Alias of `ai:fallback`, emitted alongside it. */
+    'ai:fallback_invoked': AiEventOf<'fallback'> | AiEventOf<'fallback_invoked'>
     'ai:call:completed': AiEventOf<'call:completed'>
     'ai:call:failed': AiEventOf<'call:failed'>
     'ai:breaker:state': AiEventOf<'breaker:state'>
+    // Agent pipeline
+    'ai:agent:started': AiEventOf<'agent:started'>
+    'ai:agent:finished': AiEventOf<'agent:finished'>
+    'ai:agent:failed': AiEventOf<'agent:failed'>
+    'ai:agent:phase': AiEventOf<'agent:phase'>
+    'ai:agent:tool_call': AiEventOf<'agent:tool_call'>
+    'ai:agent:tool_result': AiEventOf<'agent:tool_result'>
+    'ai:approval:pending': AiEventOf<'approval:pending'>
+    'ai:approval:decided': AiEventOf<'approval:decided'>
+    'ai:approval:resumed': AiEventOf<'approval:resumed'>
+    'ai:cost': AiEventOf<'cost'>
   }
 }
 

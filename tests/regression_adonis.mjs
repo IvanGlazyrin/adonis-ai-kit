@@ -124,7 +124,7 @@ await t('path traversal via agentId / skills rejected', async () => {
 console.log('ace commands')
 await t('commands loader exposes getMetaData/getCommand', async () => {
   const meta = await commands.getMetaData()
-  assert.deepEqual(meta.map((m) => m.commandName).sort(), ['ai:test', 'make:ai-agent'])
+  assert.deepEqual(meta.map((m) => m.commandName).sort(), ['ai:test', 'make:ai-agent', 'make:ai-event'])
   assert.equal((await commands.getCommand({ commandName: 'ai:test' })).commandName, 'ai:test')
 })
 

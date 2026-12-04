@@ -153,4 +153,73 @@ test.group('response.streamAI macro', () => {
     assert.equal(state.status, 0)
     assert.isNull(state.body)
   })
+
+  test('events mode streams text-delta, tool-call, tool-result, tool-error, finish and DONE frames', async ({
+    assert,
+  }) => {
+    const { ctx, state } = fakeResponse()
+    const chunks: string[] = []
+    const finished: string[] = []
+    const fullStream = (async function* () {
+      yield { type: 'tool-call', toolCallId: 'c1', toolName: 'ping', input: { a: 1 } }
+      yield { type: 'tool-result', toolCallId: 'c1', toolName: 'ping', output: 'pong' }
+      yield { type: 'tool-error', toolCallId: 'c2', toolName: 'boom', error: new Error('secret tool err') }
+      yield { type: 'text-delta', text: 'Done!' }
+      yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 2 } }
+    })()
+
+    stream(
+      ctx,
+      {
+        textStream: (async function* () {})(),
+        fullStream,
+      } as unknown as StreamTextResult,
+      {
+        mode: 'events',
+        heartbeatMs: 0,
+        onChunk: (c: string) => chunks.push(c),
+        onFinish: (t: string) => finished.push(t),
+      }
+    )
+
+    assert.equal(state.headers['content-type'], 'text/event-stream')
+    const body = await drain(state.body)
+    assert.include(body, 'event: message\ndata: {"type":"tool-call","toolCallId":"c1","toolName":"ping","input":{"a":1}}\n\n')
+    assert.include(body, 'event: message\ndata: {"type":"tool-result","toolCallId":"c1","toolName":"ping","output":"pong"}\n\n')
+    assert.include(body, '"type":"tool-error","toolCallId":"c2","toolName":"boom","error":"Tool execution failed"')
+    assert.notInclude(body, 'secret tool err')
+    assert.include(body, 'event: message\ndata: {"type":"text-delta","text":"Done!"}\n\n')
+    assert.include(body, '"type":"finish","finishReason":"stop"')
+    assert.isTrue(body.endsWith('data: [DONE]\n\n'))
+    assert.deepEqual(chunks, ['Done!'])
+    assert.deepEqual(finished, ['Done!'])
+  })
+
+  test('events mode turns stream error parts into an SSE error event', async ({ assert }) => {
+    const { ctx, state } = fakeResponse()
+    const errors: Error[] = []
+    const fullStream = (async function* () {
+      yield { type: 'text-delta', text: 'partial' }
+      yield { type: 'error', error: new Error('stream blew up') }
+    })()
+
+    stream(
+      ctx,
+      {
+        textStream: (async function* () {})(),
+        fullStream,
+      } as unknown as StreamTextResult,
+      {
+        mode: 'events',
+        heartbeatMs: 0,
+        exposeErrors: true,
+        onError: (e: Error) => errors.push(e),
+      }
+    )
+
+    const body = await drain(state.body)
+    assert.include(body, 'event: message\ndata: {"type":"text-delta","text":"partial"}\n\n')
+    assert.include(body, 'event: error\ndata: {"error":"stream blew up"}\n\n')
+    assert.equal(errors[0]?.message, 'stream blew up')
+  })
 })

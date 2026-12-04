@@ -1,5 +1,6 @@
 import type { ErrorClass } from '../error_classifier.js'
 import type { CircuitBreakerState, TokenUsage } from '../types.js'
+import type { AiAgentEvent } from './agent_events.js'
 
 /** One tool call of a finished step. `output` is set when the step has the tool's result. */
 export interface AiToolCallInfo {
@@ -66,6 +67,9 @@ export type AiEvent =
       durationMs: number
     })
   | { type: 'breaker:state'; key: string; from: CircuitBreakerState; to: CircuitBreakerState }
+  /** `ai:fallback_invoked` alias of `fallback`; emitted alongside `fallback`. */
+  | (CallRef & { type: 'fallback_invoked'; from: string; to: string; errorClass: ErrorClass })
+  | AiAgentEvent
 
 export type AiEventType = AiEvent['type']
 

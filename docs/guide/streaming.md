@@ -48,6 +48,7 @@ export default class AssistantController {
 ### Modes
 
 - **`sse`** (default): Server-Sent Events, one frame per text delta: `event: message` (or `options.event`) with `data: {"type":"chunk","text":"..."}`.
+- **`events`**: Server-Sent Events from `stream.fullStream`: `text-delta`, `tool-call`, `tool-result`, `tool-error` (error details hidden unless `exposeErrors: true`), `finish-step`, and `finish`, ending with `data: [DONE]`.
 - **`ui`**: the AI SDK UI message stream (use with `useChat`), including tool parts.
 - **`text`**: raw text chunks (`Content-Type: text/plain; charset=utf-8`).
 
@@ -97,5 +98,7 @@ for await (const part of stream.fullStream) {
 }
 const flight = await stream.output // parsed against the schema
 ```
+
+Or await `stream.consume()` to collect `text`, `output`, `usage`, `costUsd`, `toolCalls`, `toolResults`, `steps`, and `conversation` in one object.
 
 `streamText` falls back to another model only on errors before the first chunk.

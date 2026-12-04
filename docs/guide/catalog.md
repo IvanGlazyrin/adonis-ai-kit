@@ -31,4 +31,18 @@ catalog: {
 const { providerId, modelId, entry } = await ai.resolveModel('openai/gpt-6-sol')
 ```
 
-A bare model id is looked up with the default provider. For string entries of `models` chains, set `config.resolver` to a `CatalogModelResolver`. `ai.getCatalog()` returns the underlying `ModelsDevSource`.
+A bare model id is looked up with the default provider. For string entries of `models` chains, set `config.resolver` to `'catalog'` (uses the built-in catalog and `config.providers` keys/URLs) or pass a custom `CatalogModelResolver`. `ai.getCatalog()` returns the underlying `ModelsDevSource`.
+
+### Building `ResolvedModel` from database records
+
+When storing user-supplied keys or model picks in a database, `catalog.buildResolvedModel()` fills in `npm`, `apiUrl`, and model `headers` from the catalog and attaches `credentialKey` when present:
+
+```ts
+const resolved = await ai.getCatalog().buildResolvedModel({
+  providerId: row.providerId,
+  modelId: row.modelId,
+  apiKey: row.apiKey,
+  protocol: row.protocol,
+  credentialKey: `key:${row.id}`,
+})
+```

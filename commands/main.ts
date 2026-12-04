@@ -6,6 +6,7 @@ type CommandClass = typeof BaseCommand
 const loaders: Array<() => Promise<{ default: CommandClass }>> = [
   () => import('./ai_test.js'),
   () => import('./make_agent.js'),
+  () => import('./make_ai_event.js'),
 ]
 
 let cachedMetaData: CommandMetaData[] | undefined

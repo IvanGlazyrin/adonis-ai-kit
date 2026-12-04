@@ -90,7 +90,7 @@ export const SDK_DRIVERS: Record<string, SdkDriverSpec> = {
 export async function createDriver(
   name: string,
   config: ProviderConfig,
-  deps: { logger?: Logger; confirmation: ConfirmationService }
+  deps: { logger?: Logger; confirmation: ConfirmationService; fetch?: typeof fetch }
 ): Promise<AiDriver> {
   switch (config.driver) {
     case 'acp': {
@@ -116,18 +116,26 @@ export async function createDriver(
       if (!spec) {
         throw new ProviderConfigError(name, `Unsupported driver type: "${config.driver}"`)
       }
-      return sdkDriver(name, spec, config)
+      return sdkDriver(name, spec, config, deps.fetch)
     }
   }
 }
 
 /** Loads a built-in SDK package, builds its client, and wraps it as a driver. */
-export async function sdkDriver(name: string, spec: SdkDriverSpec, config: ProviderConfig): Promise<AiDriver> {
+export async function sdkDriver(
+  name: string,
+  spec: SdkDriverSpec,
+  config: ProviderConfig,
+  defaultFetch?: typeof fetch
+): Promise<AiDriver> {
   const sdk = await safeImport<Record<string, ClientFactory>>(
     spec.pkg,
     `${spec.label} driver requires package "${spec.pkg}"`
   )
-  const client = sdk[spec.factory](spec.settings(config))
+  const settings = spec.settings(config)
+  const fetchFn = (config as BaseProviderConfig).fetch ?? defaultFetch
+  if (fetchFn) settings.fetch = fetchFn
+  const client = sdk[spec.factory](settings)
   const defaultModel = config.defaultModel ?? spec.defaultModel
   return {
     name,

@@ -61,6 +61,7 @@ export const DEFAULT_APPROVAL_TTL_MS = 24 * 60 * 60 * 1000
 export function defaultCatalog(config: AiConfig, logger: Logger | undefined): ModelsDevSource {
   return new ModelsDevSource({
     logger,
+    fetch: config.fetch,
     cachePath: config.catalog?.cachePath,
     overridePath: config.catalog?.overridePath,
     ttlMs: config.catalog?.ttlMs,

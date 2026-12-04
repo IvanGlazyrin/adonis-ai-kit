@@ -1,0 +1,4 @@
+
+emitter.on('{{ event }}', (event) => {
+  // TODO: handle {{ event }}
+})

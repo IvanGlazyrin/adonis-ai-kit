@@ -13,6 +13,7 @@ import {
   runModelChain,
   type ChainCandidate,
   type LanguageModelSource,
+  type ModelResolver,
   type ResolvedModel,
 } from '../models/index.js'
 import type { AiConfig, AiDriver, ModelChainCallOptions, ProviderConfig, TokenUsage } from '../types.js'
@@ -59,6 +60,7 @@ export interface FallbackDeps {
   circuitBreaker: CircuitBreaker
   costTracker: CostTracker
   languageModels: () => LanguageModelSource
+  resolver?: () => ModelResolver | undefined
   use: (providerName: string) => Promise<AiDriver>
   warmPricing: (providerName: string, modelName: string) => Promise<void>
   recordCost: (
@@ -118,6 +120,14 @@ export async function executeWithFallback<T>(
   const attemptOperation = accountFailedAttempts(deps, request, operation)
   if (request.models && request.models.length > 0) {
     return executeOverChain(deps, request, request.models, attemptOperation)
+  }
+  if (
+    request.provider === undefined &&
+    request.model === undefined &&
+    deps.config.defaultModels &&
+    deps.config.defaultModels.length > 0
+  ) {
+    return executeOverChain(deps, request, deps.config.defaultModels, attemptOperation)
   }
 
   const target = resolveTarget(deps.config, request)
@@ -346,8 +356,9 @@ async function executeOverChain<T>(
 ): Promise<{ result: T; provider: string; model: string }> {
   request.abortSignal?.throwIfAborted()
 
+  const resolvedResolver = deps.resolver?.() ?? (typeof deps.config.resolver === 'object' ? deps.config.resolver : undefined)
   const stringEntry = models.find((m): m is string => typeof m === 'string' && m !== '')
-  if (stringEntry !== undefined && !deps.config.resolver) {
+  if (stringEntry !== undefined && !resolvedResolver) {
     throw new ProviderConfigError('model-chain', `a resolver is required to resolve "${stringEntry}"`)
   }
 
@@ -376,7 +387,7 @@ async function executeOverChain<T>(
     },
     {
       breaker: deps.circuitBreaker,
-      resolver: deps.config.resolver,
+      resolver: resolvedResolver,
       abortSignal: request.abortSignal,
       onFallback: (event) => {
         request.events?.emit({ type: 'fallback', from: event.fromModel, to: event.toModel, errorClass: event.errorClass })

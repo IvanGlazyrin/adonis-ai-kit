@@ -1,20 +1,54 @@
 import type { z } from 'zod'
-import type { PrepareStepFunction, ToolSet } from 'ai'
+import type { PrepareStepFunction, StopCondition, ToolSet } from 'ai'
+import { randomUUID } from 'node:crypto'
+import type { ApprovalDecision, ApprovalMode, PendingApproval } from '../approvals/types.js'
+import type { CallBudget } from '../budget/call_budget.js'
+import type { ConversationCallOptions } from '../conversations/types.js'
+import { emitAiEvent, type AiAgentEvent } from '../events/agent_events.js'
+import type { AiEvent, AiObserver } from '../events/types.js'
+import { classifyErrorClass } from '../error_classifier.js'
+import type { FallbackEvent, ResolvedModel } from '../models/index.js'
 import type {
+  AiDefaults,
   GenerateObjectOptions,
   GenerateObjectResult,
   GenerateTextOptions,
   GenerateTextResult,
+  PromptCacheOptions,
+  ProviderOptions,
   StreamTextOptions,
   StreamTextResult,
 } from '../types.js'
-import type { AiManager } from '../ai_manager.js'
 import { AiException } from '../errors.js'
+import { combineSignals, composeEventHandlers, composeFallbackHandlers } from '../manager/scoped_manager.js'
 import { composeOnDemandPrompt, type AgentPromptConfig } from './loader.js'
 import type { ToolPermission } from './manifest.js'
 import { createLoadSkillTool, LOAD_SKILL_TOOL } from './skill_tool.js'
 import { isMcpTool } from '../mcp/types.js'
 import { permissionMarkOf } from '../guard/types.js'
+
+/** Minimal manager surface required by `AgentRunner` (satisfied by both `AiManager` and `ScopedAiManager`). */
+export interface AgentManagerClient {
+  getDefaults?(): AiDefaults
+  /** The manager-level observer raw `ai:*` events go to; agent events fall back to it. */
+  getObserver?(): AiObserver | undefined
+  generateText<T>(
+    options: GenerateTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
+  ): Promise<GenerateTextResult<T> & { output: T }>
+  generateText<T>(options: GenerateTextOptions<T> & { schema: z.ZodType<T> }): Promise<GenerateTextResult<T>>
+  generateText(options: GenerateTextOptions): Promise<GenerateTextResult>
+  streamText<T>(
+    options: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
+  ): Promise<
+    StreamTextResult<T> & {
+      output: Promise<T>
+      consume(): Promise<GenerateTextResult<T> & { output: T }>
+    }
+  >
+  streamText<T>(options: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  streamText(options: StreamTextOptions): Promise<StreamTextResult>
+  generateObject<T>(options: GenerateObjectOptions<T>): Promise<GenerateObjectResult<T>>
+}
 
 /**
  * The caller's `prepareStep` with any `instructions` or `system` it returns removed: the agent's own prompt
@@ -30,6 +64,15 @@ function keepAgentPrompt(prepareStep: PrepareStepFunction<ToolSet> | undefined):
   }
 }
 
+/** Fields every agent-pipeline event carries. */
+interface AgentEventRef {
+  callId: string
+  agentName: string
+  runId: string
+  conversationId?: string
+  owner?: string
+}
+
 const STRICTNESS: Record<ToolPermission, number> = { allow: 0, ask: 1, deny: 2 }
 
 /** The stricter of a permission and an optional mark. */
@@ -42,12 +85,31 @@ export interface AgentRunnerOptions {
   system?: string
   model?: string
   provider?: string
+  /** Default dynamic model chain for this runner; overridden when a call passes `models`, `provider`, or `model`. */
+  models?: Array<ResolvedModel | string>
   temperature?: number
   maxOutputTokens?: number
   /** @deprecated Use `maxOutputTokens`. */
   maxTokens?: number
   sessionId?: string
   toolGuard?: GenerateTextOptions['toolGuard']
+  maxSteps?: number
+  stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[]
+  budget?: CallBudget
+  conversation?: ConversationCallOptions
+  approvals?: ApprovalMode
+  jsonRecovery?: boolean
+  promptCache?: PromptCacheOptions
+  providerOptions?: ProviderOptions
+  fallbackOnCredentialErrors?: boolean
+  onEvent?: (event: AiEvent) => void | Promise<void>
+  onFallback?: (event: FallbackEvent) => unknown
+  abortSignal?: AbortSignal
+  metadata?: Record<string, unknown>
+  /** Receives agent-pipeline `AiEvent`s (`ai:agent:*`, `ai:approval:*`, `ai:cost`, …); observer errors are swallowed. */
+  observer?: AiObserver
+  /** When `true`, `run()` and `runStream()` apply the manifest's `outputSchema` if the call does not pass `schema`. */
+  useManifestSchema?: boolean
   /**
    * Permission of tools the agent manifest does not mention. Default: 'allow' (the manifest then
    * acts as a deny/ask list). Use 'deny' for strict allow-list mode.
@@ -65,10 +127,17 @@ interface SharedCallFields {
   system?: string
   model?: string
   provider?: string
+  models?: Array<ResolvedModel | string>
   temperature?: number
   maxOutputTokens?: number
   /** @deprecated Use `maxOutputTokens`. */
   maxTokens?: number
+  budget?: CallBudget
+  fallbackOnCredentialErrors?: boolean
+  onEvent?: (event: AiEvent) => void | Promise<void>
+  onFallback?: (event: FallbackEvent) => unknown
+  abortSignal?: AbortSignal
+  metadata?: Record<string, unknown>
 }
 
 interface SharedCallOptions {
@@ -76,17 +145,24 @@ interface SharedCallOptions {
   system: string
   model?: string
   provider?: string
+  models?: Array<ResolvedModel | string>
   temperature?: number
   maxOutputTokens?: number
+  budget?: CallBudget
+  fallbackOnCredentialErrors?: boolean
+  onEvent?: (event: AiEvent) => void | Promise<void>
+  onFallback?: (event: FallbackEvent) => unknown
+  abortSignal?: AbortSignal
+  metadata?: Record<string, unknown>
 }
 
 export class AgentRunner {
-  private manager: AiManager
+  private manager: AgentManagerClient
   private config: AgentPromptConfig
   private defaultOptions: AgentRunnerOptions
 
   constructor(
-    manager: AiManager,
+    manager: AgentManagerClient,
     config: AgentPromptConfig,
     options: AgentRunnerOptions = {}
   ) {
@@ -135,6 +211,15 @@ export class AgentRunner {
    */
   withOptions(overrides: AgentRunnerOptions): AgentRunner {
     return new AgentRunner(this.manager, this.config, { ...this.defaultOptions, ...overrides })
+  }
+
+  /**
+   * A scoped runner for the same agent with `overrides` applied over this runner's options (observer preserved
+   * unless overridden). Agent events emitted by its `run`/`resume` use the scoped options; `ScopedAiManager.withDefaults`
+   * precedence is unchanged.
+   */
+  scoped(overrides: AgentRunnerOptions = {}): AgentRunner {
+    return this.withOptions(overrides)
   }
 
   /**
@@ -223,13 +308,61 @@ export class AgentRunner {
    * Fields every agent call resolves the same way: caller value, then runner default, then manifest.
    */
   private sharedCallOptions(baseOpts: SharedCallFields, eager = false): SharedCallOptions {
+    const hasCallerModels = baseOpts.models !== undefined
+    const hasCallerTarget = baseOpts.provider !== undefined || baseOpts.model !== undefined
+    const hasRunnerTarget =
+      this.defaultOptions.models !== undefined ||
+      this.defaultOptions.provider !== undefined ||
+      this.defaultOptions.model !== undefined
+    const scopedDefaults = this.manager.getDefaults?.()
+    const scopedHasModels = Boolean(scopedDefaults?.models?.length)
+    const scopedHasTarget = scopedDefaults?.provider !== undefined || scopedDefaults?.model !== undefined
+    const suppressManifestTarget =
+      (scopedHasModels || scopedHasTarget) && !hasCallerModels && !hasCallerTarget && !hasRunnerTarget
+
+    const models = hasCallerModels ? baseOpts.models : hasCallerTarget ? undefined : this.defaultOptions.models
+    const metadata =
+      this.defaultOptions.metadata || baseOpts.metadata
+        ? { ...this.defaultOptions.metadata, ...baseOpts.metadata }
+        : undefined
+    const abortSignal = combineSignals(this.defaultOptions.abortSignal, baseOpts.abortSignal)
+    const onEvent = composeEventHandlers(this.defaultOptions.onEvent, baseOpts.onEvent)
+    const onFallback = composeFallbackHandlers(this.defaultOptions.onFallback, baseOpts.onFallback)
+
     return {
       agentName: this.config.id,
       system: this.mergedSystem(this.agentPrompt(eager), baseOpts.system),
-      model: baseOpts.model ?? this.defaultOptions.model ?? this.config.model,
-      provider: baseOpts.provider ?? this.defaultOptions.provider ?? this.config.provider,
+      model: suppressManifestTarget ? undefined : (baseOpts.model ?? this.defaultOptions.model ?? this.config.model),
+      provider: suppressManifestTarget
+        ? undefined
+        : (baseOpts.provider ?? this.defaultOptions.provider ?? this.config.provider),
+      models,
       temperature: baseOpts.temperature ?? this.defaultOptions.temperature ?? this.config.temperature,
       maxOutputTokens: this.maxOutputTokens(baseOpts),
+      budget: baseOpts.budget ?? this.defaultOptions.budget,
+      fallbackOnCredentialErrors: baseOpts.fallbackOnCredentialErrors ?? this.defaultOptions.fallbackOnCredentialErrors,
+      onEvent,
+      onFallback,
+      abortSignal,
+      metadata,
+    }
+  }
+
+  private textCallDefaults(baseOpts: GenerateTextOptions): Partial<GenerateTextOptions> {
+    const schema =
+      baseOpts.schema ?? (this.defaultOptions.useManifestSchema ? this.config.outputSchema : undefined)
+    return {
+      maxSteps: baseOpts.maxSteps ?? this.defaultOptions.maxSteps ?? this.config.stopSteps,
+      stopWhen: baseOpts.stopWhen ?? this.defaultOptions.stopWhen,
+      schema,
+      conversation: baseOpts.conversation ?? this.defaultOptions.conversation,
+      approvals: baseOpts.approvals ?? this.defaultOptions.approvals,
+      jsonRecovery: baseOpts.jsonRecovery ?? this.defaultOptions.jsonRecovery,
+      promptCache: baseOpts.promptCache ?? this.defaultOptions.promptCache,
+      providerOptions:
+        this.defaultOptions.providerOptions || baseOpts.providerOptions
+          ? { ...this.defaultOptions.providerOptions, ...baseOpts.providerOptions }
+          : undefined,
     }
   }
 
@@ -239,46 +372,237 @@ export class AgentRunner {
    * Security: `tools`, `toolPermissions`, `system` and `toolGuard` are spread AFTER the caller's
    * options so a caller can neither re-introduce a denied tool nor replace the agent's prompt.
    */
-  async run(promptOrOptions: string | GenerateTextOptions): Promise<GenerateTextResult> {
+  run<T>(
+    promptOrOptions: GenerateTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
+  ): Promise<GenerateTextResult<T> & { output: T }>
+  run<T>(promptOrOptions: GenerateTextOptions<T> & { schema: z.ZodType<T> }): Promise<GenerateTextResult<T>>
+  run(promptOrOptions: string | GenerateTextOptions): Promise<GenerateTextResult>
+  async run<T = unknown>(promptOrOptions: string | GenerateTextOptions<T>): Promise<GenerateTextResult<T>> {
     const baseOpts: GenerateTextOptions =
-      typeof promptOrOptions === 'string' ? { prompt: promptOrOptions } : { ...promptOrOptions }
+      typeof promptOrOptions === 'string' ? { prompt: promptOrOptions } : ({ ...promptOrOptions } as GenerateTextOptions)
 
     const { tools, toolPermissions } = this.withSkillTool(this.prepareTools(baseOpts.tools))
+    const shared = this.sharedCallOptions(baseOpts)
+    const conversation = baseOpts.conversation ?? this.defaultOptions.conversation
+    const runId = randomUUID()
+    const startedAt = Date.now()
+    let callId: string = runId
 
-    return this.manager.generateText({
-      ...baseOpts,
-      ...this.sharedCallOptions(baseOpts),
-      maxSteps: baseOpts.maxSteps ?? this.config.stopSteps,
-      tools,
-      toolPermissions,
-      toolGuard: baseOpts.toolGuard ?? this.defaultOptions.toolGuard,
-      prepareStep: keepAgentPrompt(baseOpts.prepareStep),
+    const innerOnEvent = shared.onEvent
+    const onEvent = async (event: AiEvent): Promise<void> => {
+      if (event.type === 'call:started') callId = event.callId
+      try {
+        await innerOnEvent?.(event)
+      } finally {
+        await this.forwardAgentEvent(event, () => this.agentRef(runId, callId, conversation))
+      }
+    }
+
+    await this.emitAgent({ type: 'agent:started', ...this.agentRef(runId, callId, conversation) })
+    try {
+      const result = (await this.manager.generateText({
+        ...baseOpts,
+        ...this.textCallDefaults(baseOpts),
+        ...shared,
+        onEvent,
+        tools,
+        toolPermissions,
+        toolGuard: baseOpts.toolGuard ?? this.defaultOptions.toolGuard,
+        prepareStep: keepAgentPrompt(baseOpts.prepareStep),
+      })) as GenerateTextResult<T>
+      await this.emitFinished(result, this.agentRef(runId, callId, conversation), Date.now() - startedAt)
+      return result
+    } catch (err) {
+      await this.emitFailed(err, this.agentRef(runId, callId, conversation), Date.now() - startedAt)
+      throw err
+    }
+  }
+
+  /**
+   * Resumes a run paused at an `ask` tool / a pending approval. `decisions` are recorded as `approval:decided`,
+   * then `approval:resumed` is emitted and the run continues (pass a `conversation` to re-open stored approvals).
+   */
+  async resume(
+    promptOrOptions: string | GenerateTextOptions,
+    decisions: ApprovalDecision[] = []
+  ): Promise<GenerateTextResult> {
+    const baseOpts: GenerateTextOptions =
+      typeof promptOrOptions === 'string' ? { prompt: promptOrOptions } : ({ ...promptOrOptions } as GenerateTextOptions)
+    const conversation = baseOpts.conversation ?? this.defaultOptions.conversation
+    const runId = randomUUID()
+    const ref = this.agentRef(runId, runId, conversation)
+    for (const decision of decisions) {
+      await this.emitAgent({
+        type: 'approval:decided',
+        ...ref,
+        approvalId: decision.approvalId,
+        approved: decision.approved,
+        ...(decision.reason !== undefined ? { message: decision.reason } : {}),
+      })
+    }
+    await this.emitAgent({ type: 'approval:resumed', ...ref })
+    return this.run(baseOpts)
+  }
+
+  // --- agent event emission -------------------------------------------------
+
+  /** The observer agent events go to: explicit `observer`, else a scoped `observer` default. */
+  private observerFor(): AiObserver | undefined {
+    return this.defaultOptions.observer ?? this.manager.getDefaults?.()?.observer ?? this.manager.getObserver?.()
+  }
+
+  private agentRef(
+    runId: string,
+    callId: string,
+    conversation: ConversationCallOptions | undefined
+  ): AgentEventRef {
+    return {
+      callId,
+      agentName: this.config.id,
+      runId,
+      ...(conversation?.id ? { conversationId: conversation.id } : {}),
+      ...(conversation?.owner ? { owner: conversation.owner } : {}),
+    }
+  }
+
+  private async emitAgent(event: AiAgentEvent): Promise<void> {
+    await emitAiEvent(this.observerFor(), event)
+  }
+
+  /** Maps a raw call event to agent-pipeline events on `observer`. */
+  private async forwardAgentEvent(
+    event: AiEvent,
+    ref: () => AgentEventRef
+  ): Promise<void> {
+    if (event.type === 'step:finished') {
+      const base = ref()
+      await this.emitAgent({ type: 'agent:phase', ...base, phase: 'step', message: `step ${event.stepNumber}` })
+      for (const call of event.toolCalls) {
+        await this.emitAgent({
+          type: 'agent:tool_call',
+          ...base,
+          toolName: call.toolName,
+          toolCallId: call.toolCallId,
+          input: call.input,
+        })
+        if (call.output !== undefined || call.invalid) {
+          await this.emitAgent({
+            type: 'agent:tool_result',
+            ...base,
+            toolName: call.toolName,
+            toolCallId: call.toolCallId,
+            ...(call.output !== undefined ? { output: call.output } : {}),
+            ...(call.invalid ? { message: 'invalid tool call; the tool did not run' } : {}),
+          })
+        }
+      }
+    }
+  }
+
+  private async emitFinished(
+    result: GenerateTextResult,
+    base: AgentEventRef,
+    durationMs: number
+  ): Promise<void> {
+    await this.emitAgent({
+      type: 'agent:finished',
+      ...base,
+      ...(result.usage ? { usage: result.usage } : {}),
+      ...(result.costUsd !== undefined ? { costUsd: result.costUsd } : {}),
+      durationMs,
+    })
+    await this.emitAgent({
+      type: 'cost',
+      ...base,
+      ...(result.costUsd !== undefined ? { costUsd: result.costUsd } : {}),
+      ...(result.usage ? { usage: result.usage } : {}),
+      durationMs,
+    })
+    if (result.status === 'awaiting-approval') {
+      for (const pending of result.pendingApprovals ?? []) await this.emitPendingApproval(base, pending)
+    }
+    for (const approvalId of result.expiredApprovalIds ?? []) {
+      await this.emitAgent({
+        type: 'approval:decided',
+        ...base,
+        approvalId,
+        approved: false,
+        message: 'expired',
+      })
+    }
+  }
+
+  private async emitPendingApproval(
+    base: AgentEventRef,
+    pending: PendingApproval
+  ): Promise<void> {
+    await this.emitAgent({
+      type: 'approval:pending',
+      ...base,
+      approvalId: pending.approvalId,
+      toolName: pending.toolName,
+      toolCallId: pending.toolCallId,
+      ...(pending.reason !== undefined ? { message: pending.reason } : {}),
+    })
+  }
+
+  private async emitFailed(
+    err: unknown,
+    base: AgentEventRef,
+    durationMs: number
+  ): Promise<void> {
+    await this.emitAgent({
+      type: 'agent:failed',
+      ...base,
+      errorClass: classifyErrorClass(err),
+      message: err instanceof Error ? err.message : String(err),
+      durationMs,
     })
   }
 
   /**
    * Streams responses with agent instructions, skills, and budget attribution.
    */
-  async runStream(promptOrOptions: string | StreamTextOptions): Promise<StreamTextResult> {
+  runStream<T>(
+    promptOrOptions: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
+  ): Promise<
+    StreamTextResult<T> & {
+      output: Promise<T>
+      consume(): Promise<GenerateTextResult<T> & { output: T }>
+    }
+  >
+  runStream<T>(promptOrOptions: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  runStream(promptOrOptions: string | StreamTextOptions): Promise<StreamTextResult>
+  async runStream<T = unknown>(promptOrOptions: string | StreamTextOptions<T>): Promise<StreamTextResult<T>> {
     const baseOpts: StreamTextOptions =
-      typeof promptOrOptions === 'string' ? { prompt: promptOrOptions } : { ...promptOrOptions }
+      typeof promptOrOptions === 'string' ? { prompt: promptOrOptions } : ({ ...promptOrOptions } as StreamTextOptions)
 
     const { tools, toolPermissions } = this.withSkillTool(this.prepareTools(baseOpts.tools))
 
     return this.manager.streamText({
       ...baseOpts,
+      ...this.textCallDefaults(baseOpts),
       ...this.sharedCallOptions(baseOpts),
-      maxSteps: baseOpts.maxSteps ?? this.config.stopSteps,
       tools,
       toolPermissions,
       toolGuard: baseOpts.toolGuard ?? this.defaultOptions.toolGuard,
       prepareStep: keepAgentPrompt(baseOpts.prepareStep),
-    })
+    }) as Promise<StreamTextResult<T>>
   }
 
   /** Alias of `runStream()`. */
-  stream(promptOrOptions: string | StreamTextOptions): Promise<StreamTextResult> {
-    return this.runStream(promptOrOptions)
+  stream<T>(
+    promptOrOptions: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
+  ): Promise<
+    StreamTextResult<T> & {
+      output: Promise<T>
+      consume(): Promise<GenerateTextResult<T> & { output: T }>
+    }
+  >
+  stream<T>(promptOrOptions: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  stream(promptOrOptions: string | StreamTextOptions): Promise<StreamTextResult>
+  stream<T = unknown>(promptOrOptions: string | StreamTextOptions<T>): Promise<StreamTextResult<T>> {
+    return this.runStream(promptOrOptions as StreamTextOptions) as Promise<StreamTextResult<T>>
   }
 
   /**
@@ -299,6 +623,7 @@ export class AgentRunner {
     return this.manager.generateObject({
       ...baseOpts,
       ...this.sharedCallOptions(baseOpts, true),
+      jsonRecovery: baseOpts.jsonRecovery ?? this.defaultOptions.jsonRecovery,
       schema: targetSchema,
       schemaName: baseOpts.schemaName ?? this.config.outputSchemaName ?? this.config.id,
     })

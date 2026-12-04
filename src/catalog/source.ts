@@ -12,6 +12,19 @@ import type {
   ModelsDevProvider,
 } from './models_dev.js'
 import { hostPath } from '../host_paths.js'
+import { resolveProviderNpm } from '../models/protocols.js'
+import type { ResolvedModel } from '../models/types.js'
+
+export interface BuildResolvedModelInput {
+  providerId: string
+  modelId: string
+  apiKey?: string
+  apiUrl?: string
+  npm?: string
+  protocol?: string
+  headers?: Record<string, string>
+  credentialKey?: string
+}
 
 export interface ModelsDevLoadOptions {
   preferCache?: boolean
@@ -359,6 +372,35 @@ export class ModelsDevSource {
 
     // 4. Fallback: return defaultProvider or 'openai' with modelRef
     return { providerId: defaultId ?? 'openai', modelId: modelRef }
+  }
+
+  /**
+   * Builds a `ResolvedModel` from a database/settings record, enriching `npm`, `apiUrl`, and
+   * `headers` from the catalog when omitted. Conditionally sets `credentialKey` only when non-empty.
+   */
+  async buildResolvedModel(input: BuildResolvedModelInput): Promise<ResolvedModel> {
+    const providerId = resolveCatalogProviderId(input.providerId)
+    const provider = await this.getProvider(providerId)
+    const model = await this.getModel(providerId, input.modelId)
+    const npm = resolveProviderNpm({
+      npmPackage: input.npm ?? provider?.npm,
+      protocol: input.protocol ?? provider?.protocol,
+    })
+    const headers =
+      model?.headers || input.headers
+        ? { ...model?.headers, ...input.headers }
+        : undefined
+    const apiUrl = input.apiUrl || provider?.api || undefined
+
+    return {
+      providerID: providerId,
+      modelID: input.modelId,
+      ...(apiUrl ? { apiUrl } : {}),
+      ...(npm ? { npm } : {}),
+      ...(input.apiKey !== undefined ? { apiKey: input.apiKey } : {}),
+      ...(headers ? { headers } : {}),
+      ...(input.credentialKey ? { credentialKey: input.credentialKey } : {}),
+    }
   }
 
   /** Exact id, or the newest dated model that extends `modelRef`, within one provider. */
