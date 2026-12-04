@@ -33,7 +33,7 @@ export {
   registerAiTestingHooks,
   resetAiForTest,
 } from './adonis.js'
-export type { LucidDatabaseTestUtils, QueueFakeAdapter, ResetAiForTestOptions } from './adonis.js'
+export type { LucidDatabaseTestUtils, QueueFakeAdapter, ResetAiForTestOptions, AiTestResetResult } from './adonis.js'
 
 // re-export preserved conversation store types
 export type { ConversationStore } from '../conversations/types.js'

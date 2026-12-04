@@ -59,6 +59,18 @@ export interface ResetAiForTestOptions {
   queue?: boolean
 }
 
+/** Results of `resetAiForTest`. Optional hooks' results are returned, not discarded; `undefined` when absent. */
+export interface AiTestResetResult {
+  /** `@adonisjs/core/test_utils` `TestUtils`. */
+  adonisTestUtils?: unknown
+  /** `@japa/plugin-adonisjs` `pluginAdonisJS(app)` plugin. */
+  japaAdonisJs?: unknown
+  /** `@adonisjs/lucid` `DatabaseTestUtils`. */
+  lucidDatabaseTestUtils?: LucidDatabaseTestUtils
+  /** `@adonisjs/queue` `FakeAdapter`. Constructed + returned; no invented container binding. */
+  queueFakeAdapter?: QueueFakeAdapter
+}
+
 /**
  * True when the app is booted for testing: `app.inTest`, `app.getMode() === 'test'`, or
  * `app.getEnvironment() === 'test'`. Fault-tolerant; works on `@adonisjs/core` `^7.0.0` and minimal mocks.
@@ -212,17 +224,28 @@ export function registerAiTestingHooks(app: unknown): void {
 }
 
 /**
- * Reset AI testing state for a test. `container.restore('ai')` + `container.restoreAll()` fallback; never
- * `container.swap` is never called. Optionally resolves `@adonisjs/core/test_utils`, lazily references
- * `@japa/plugin-adonisjs`, and (when `lucid`/`queue`) lazily wires `@adonisjs/lucid` `DatabaseTestUtils` /
- * `@adonisjs/queue` `FakeAdapter`. Optional packages are no-ops when missing.
+ * Reset AI testing state for a test. `container.restore('ai')` + `container.restoreAll()` fallback; `container.swap` is
+ * never called. Optionally resolves `@adonisjs/core/test_utils`, lazily references `@japa/plugin-adonisjs`, and (when
+ * `lucid`/`queue`) lazily wires `@adonisjs/lucid` `DatabaseTestUtils` / `@adonisjs/queue` `FakeAdapter`. Optional
+ * packages are lazy no-ops when missing. Optional hook **results are returned, not discarded**; hooks are wired safely.
+ * Registers additive testing hooks (`@adonisjs/lucid` `container.resolving('testUtils', …)`, `app.usingVineJS`,
+ * `@adonisjs/lucid` `unique`/`exists`, `@adonisjs/core/test_utils`); no `@adonisjs/queue` binding is invented. No
+ * `app.env`, no `app.metaFiles`, no `app.errorHandler`; `app.rcFile.metaFiles`.
  */
-export async function resetAiForTest(app: unknown, options: ResetAiForTestOptions = {}): Promise<void> {
+export async function resetAiForTest(app: unknown, options: ResetAiForTestOptions = {}): Promise<AiTestResetResult> {
+  const result: AiTestResetResult = {}
   resetAi(app)
+
+  // wire additive hooks safely (registerAiTestingHooks is a no-op when unavailable)
+  try {
+    registerAiTestingHooks(app)
+  } catch {
+    // no-op
+  }
 
   if (options.adonisTestUtils !== false) {
     try {
-      await adonisTestUtils(app)
+      result.adonisTestUtils = await adonisTestUtils(app)
     } catch {
       // no-op
     }
@@ -230,7 +253,7 @@ export async function resetAiForTest(app: unknown, options: ResetAiForTestOption
 
   if (options.japa !== false) {
     try {
-      await japaAdonisJsPlugin(app)
+      result.japaAdonisJs = await japaAdonisJsPlugin(app)
     } catch {
       // no-op when @japa/plugin-adonisjs missing
     }
@@ -238,7 +261,7 @@ export async function resetAiForTest(app: unknown, options: ResetAiForTestOption
 
   if (options.lucid === true) {
     try {
-      await lucidDatabaseTestUtils(app)
+      result.lucidDatabaseTestUtils = await lucidDatabaseTestUtils(app)
     } catch {
       // no-op when @adonisjs/lucid missing
     }
@@ -246,13 +269,15 @@ export async function resetAiForTest(app: unknown, options: ResetAiForTestOption
 
   if (options.queue === true) {
     try {
-      await queueFakeAdapter(app)
+      // construct + return `@adonisjs/queue` `FakeAdapter`; do not invent a container binding
+      result.queueFakeAdapter = await queueFakeAdapter(app)
     } catch {
       // no-op when @adonisjs/queue missing
     }
   }
 
   resetAi(app)
+  return result
 }
 
 // re-export reset primitives for convenience

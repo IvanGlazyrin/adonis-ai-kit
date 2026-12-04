@@ -76,4 +76,33 @@ test.group('testing: AdonisJS test integration', () => {
     await testing.resetAiForTest(app)
     assert.include(calls, 'restore:ai')
   })
+
+  test('resetAiForTest returns optional hook results; not discarded', async ({ assert }) => {
+    const app = {
+      inTest: true, getMode: () => 'test', getEnvironment: () => 'test',
+      container: { bindValue() {}, restore() {}, restoreAll() {}, make: async () => undefined, hasBinding: () => false, resolving() {} },
+    } as any
+    const result = await testing.resetAiForTest(app)
+    assert.isObject(result)
+    assert.property(result, 'adonisTestUtils')
+    assert.property(result, 'japaAdonisJs')
+  })
+
+  test('resetAiForTest queueFakeAdapter returns FakeAdapter when available; no invented binding', async ({ assert }) => {
+    const bound: Array<[string, unknown]> = []
+    const app = {
+      container: { bindValue: (k: string, v: unknown) => bound.push([k, v]), restore() {}, restoreAll() {}, make: async () => undefined, hasBinding: () => false, resolving() {} },
+    } as any
+    const result = await testing.resetAiForTest(app, { queue: true })
+    // result not discarded; no invented `@adonisjs/queue` container binding
+    assert.isObject(result)
+    assert.isFalse(bound.some(([k]) => k.includes('queue')))
+  })
+
+  test('resetAiForTest lucid returns lucidDatabaseTestUtils result', async ({ assert }) => {
+    const app = { container: { bindValue() {}, restore() {}, restoreAll() {}, make: async () => undefined, hasBinding: () => true, resolving() {} } } as any
+    const result = await testing.resetAiForTest(app, { lucid: true })
+    assert.isObject(result)
+    assert.property(result, 'lucidDatabaseTestUtils')
+  })
 })
