@@ -564,7 +564,11 @@ export interface AiDefaults {
   abortSignal?: AbortSignal
   metadata?: Record<string, unknown>
   providerOptions?: ProviderOptions
-  /** Receives `AiEvent`s, including agent-pipeline events, for every call in this scope. */
+  /**
+   * Receives agent-pipeline `AiEvent`s (`ai:agent:*`, `ai:approval:*`, `ai:cost`, `ai:fallback_invoked`, …) for
+   * every `AgentRunner` in this scope. Raw `ai:*` call events go to the `AiManager`-level `observer` and per-call
+   * `onEvent`, not this scoped observer. Observer errors are swallowed.
+   */
   observer?: AiObserver
 }
 

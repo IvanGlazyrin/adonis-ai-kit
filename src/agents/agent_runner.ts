@@ -314,7 +314,12 @@ export class AgentRunner {
       this.defaultOptions.models !== undefined ||
       this.defaultOptions.provider !== undefined ||
       this.defaultOptions.model !== undefined
-    const scopedDefaults = this.manager.getDefaults?.()
+    let scopedDefaults: AiDefaults | undefined
+    try {
+      scopedDefaults = this.manager.getDefaults?.()
+    } catch {
+      scopedDefaults = undefined
+    }
     const scopedHasModels = Boolean(scopedDefaults?.models?.length)
     const scopedHasTarget = scopedDefaults?.provider !== undefined || scopedDefaults?.model !== undefined
     const suppressManifestTarget =
@@ -466,7 +471,14 @@ export class AgentRunner {
   }
 
   private async emitAgent(event: AiAgentEvent): Promise<void> {
-    await emitAiEvent(this.observerFor(), event)
+    // Observer resolution must never break the run; `emitAiEvent` swallows observer.emit errors.
+    let observer: AiObserver | undefined
+    try {
+      observer = this.observerFor()
+    } catch {
+      observer = undefined
+    }
+    await emitAiEvent(observer, event)
   }
 
   /** Maps a raw call event to agent-pipeline events on `observer`. */

@@ -1,8 +1,8 @@
 import type { Logger } from '../logger.js'
 
-/** Where buffered events end up. */
+/** Where buffered events end up. `emit` may be async; a rejected promise is logged, never thrown. */
 export interface EventSink<E> {
-  emit(event: E): void
+  emit(event: E): void | Promise<void>
 }
 
 export interface EventBufferOptions {
@@ -62,12 +62,16 @@ export class EventBuffer<E extends { type: string }> implements EventSink<E> {
     for (const event of queued) this.deliverToSink(event, sink)
   }
 
-  /** A sink that throws is logged and never breaks the caller; remaining events are still delivered. */
+  /** A sink that throws or returns a rejected promise is logged, never thrown; remaining events are still delivered. */
   private deliverToSink(event: E, sink: EventSink<E> = this.sink as EventSink<E>): void {
+    const warn = (err: unknown): void => this.logger?.warn(`[EventBuffer] Sink failed for ${event.type}: ${String(err)}`)
     try {
-      sink.emit(event)
+      const result = sink.emit(event)
+      if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+        Promise.resolve(result).catch(warn)
+      }
     } catch (err) {
-      this.logger?.warn(`[EventBuffer] Sink failed for ${event.type}: ${String(err)}`)
+      warn(err)
     }
   }
 

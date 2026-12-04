@@ -12,7 +12,7 @@ test.group('EventBuffer', () => {
     buffer.emit({ type: 'b', n: 2 })
     const got: number[] = []
 
-    buffer.attachSink({ emit: (event) => got.push(event.n) })
+    buffer.attachSink({ emit: (event) => { got.push(event.n) } })
 
     assert.deepEqual(got, [1, 2])
     assert.equal(buffer.getQueueSize(), 0)
@@ -29,7 +29,7 @@ test.group('EventBuffer', () => {
     assert.equal(buffer.getDroppedEvents(), 1)
     assert.lengthOf(warnings, 1)
     const got: number[] = []
-    buffer.attachSink({ emit: (event) => got.push(event.n) })
+    buffer.attachSink({ emit: (event) => { got.push(event.n) } })
     assert.deepEqual(got, [2, 3])
     assert.equal(buffer.getDroppedEvents(), 0)
   })
@@ -49,7 +49,7 @@ test.group('EventBuffer', () => {
   test('sends events straight to the sink once attached', ({ assert }) => {
     const buffer = new EventBuffer<E>()
     const got: number[] = []
-    buffer.attachSink({ emit: (event) => got.push(event.n) })
+    buffer.attachSink({ emit: (event) => { got.push(event.n) } })
 
     buffer.emit({ type: 'a', n: 7 })
 
@@ -67,5 +67,32 @@ test.group('emitterObserver', () => {
     void observer.emit(event)
 
     assert.deepEqual(seen, [['ai:breaker:state', event]])
+  })
+})
+
+test.group('EventBuffer async sink', () => {
+  test('async sink rejection is logged, not thrown; remaining events still delivered; emit not broken', async ({ assert }) => {
+    const warnings: string[] = []
+    const logger = { info() {}, warn: (m: string) => warnings.push(m), error() {} }
+    const buffer = new EventBuffer<{ type: string; n: number }>({ logger })
+    const got: number[] = []
+
+    buffer.emit({ type: 'a', n: 1 })
+    buffer.emit({ type: 'a', n: 2 })
+    buffer.attachSink({
+      async emit(event) {
+        if (event.n === 1) throw new Error('async sink boom')
+        got.push(event.n)
+      },
+    })
+    // sync-throwing remaining delivered already; async rejection caught
+    buffer.emit({ type: 'a', n: 3 })
+    await new Promise<void>((resolve) => setImmediate(resolve))
+
+    assert.deepEqual(got, [2, 3])
+    assert.isTrue(warnings.some((w) => w.includes('Sink failed') && w.includes('async sink boom')))
+    // emit did not throw
+    buffer.emit({ type: 'a', n: 4 })
+    await new Promise<void>((resolve) => setImmediate(resolve))
   })
 })

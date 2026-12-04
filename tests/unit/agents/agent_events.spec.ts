@@ -259,3 +259,23 @@ test.group('manager observer fallback', () => {
     assert.include(seen.map((e) => e.type), 'agent:started')
   })
 })
+
+test.group('observer resolution is safe', () => {
+  test('throwing getDefaults/getObserver does not break run', async ({ assert }) => {
+    const seen: AiEvent[] = []
+    const manager = {
+      async generateText() { return result() },
+      getDefaults() { throw new Error('getDefaults boom') },
+      getObserver() { throw new Error('getObserver boom') },
+    } as unknown as AgentManagerClient
+    // no explicit observer; resolution throws; run still succeeds, nothing emitted
+    const runner = new AgentRunner(manager, agentConfig(), { observer: { emit: (e) => void seen.push(e) } })
+    // explicit observer set => resolution short-circuits; still safe
+    const ok = await runner.run('hi')
+    assert.equal(ok.text, 'done')
+
+    const noObs = new AgentRunner(manager, agentConfig())
+    const ok2 = await noObs.run('hi')
+    assert.equal(ok2.text, 'done')
+  })
+})

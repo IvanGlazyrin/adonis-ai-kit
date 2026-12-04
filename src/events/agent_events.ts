@@ -32,6 +32,22 @@ export interface AiAgentEventBase {
   conversationId?: string
   /** Conversation owner, when set. */
   owner?: string
+  /** Tool name, for tool/approval events. */
+  toolName?: string
+  /** Tool-call id, for tool/approval events. */
+  toolCallId?: string
+  /** Approval id, for `approval:*` events. */
+  approvalId?: string
+  /** Cost in USD, when known. */
+  costUsd?: number
+  /** Token usage, when known. */
+  usage?: TokenUsage
+  /** Duration in milliseconds, when known. */
+  durationMs?: number
+  /** Error class, for `agent:failed`. */
+  errorClass?: ErrorClass
+  /** Free-form message. */
+  message?: string
 }
 
 /** Fields carried by approval events. */
@@ -76,7 +92,7 @@ export type AiAgentEvent =
 export type AiEventListener = (event: AiEvent) => void | Promise<void>
 
 /**
- * Hands `event` to `observer`. An observer that throws or rejects is logged and never fails the
+ * Hands `event` to `observer`. An observer that throws or rejects is swallowed and never fails the
  * caller; a missing observer is a no-op. Returns `observer.emit`'s promise, already caught.
  */
 export async function emitAiEvent(observer: AiObserver | undefined, event: AiEvent): Promise<void> {
