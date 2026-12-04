@@ -3,6 +3,8 @@ import type { ModelResolver } from '../models/catalog_resolver.js'
 import type { LanguageModelSource, ResolvedModel } from '../models/types.js'
 import type { CustomProviderConfig } from '../types.js'
 
+export type { LanguageModel }
+
 /** A provider config that answers every call with `model`. Use it as `providers.<name>` in `defineConfig`. */
 export function fakeProvider(model: LanguageModel): CustomProviderConfig {
   return {

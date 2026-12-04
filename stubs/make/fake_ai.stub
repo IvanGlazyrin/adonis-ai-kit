@@ -1,0 +1,20 @@
+{{{
+  exports({ to: app.makePath('tests', 'unit', fileName) })
+}}}
+import { test } from '@japa/runner'
+import app from '@adonisjs/core/services/app'
+import { withFakeAi } from 'adonis-ai-kit/testing'
+
+test.group('{{ className }}', () => {
+  test('uses a fake ai bound with container.bindValue("ai", fake)', async ({ assert }) => {
+    // `withFakeAi` binds `container.bindValue('ai', fake)`, runs `fn`, restores in `finally`.
+    // `container.swap` is class-only and is never used on 'ai'. Works with @adonisjs/core/test_utils + @japa/plugin-adonisjs.
+    await withFakeAi(app, { generateText: async () => ({ text: 'hello' }) }, async () => {
+      const ai = await app.container.make('ai')
+      const result = await (ai as { generateText: (input: { prompt: string }) => Promise<{ text: string }> }).generateText({
+        prompt: 'hi',
+      })
+      assert.equal(result.text, 'hello')
+    })
+  })
+})

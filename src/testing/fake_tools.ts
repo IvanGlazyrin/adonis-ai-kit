@@ -16,6 +16,8 @@ export interface FakeTools {
   assertToolCalled(name: string, match?: unknown): void
   /** Fails if the tool ran at all. */
   assertToolNotCalled(name: string): void
+  /** Clear all recorded inputs. */
+  reset(): void
 }
 
 /**
@@ -58,6 +60,9 @@ export function fakeTools(implementations: Record<string, (input: unknown) => un
       if (received && received.length > 0) {
         throw new FakeAssertionError(`tool "${name}" was called ${received.length} time(s), expected none`)
       }
+    },
+    reset() {
+      for (const name of Object.keys(inputs)) inputs[name].length = 0
     },
   }
 }

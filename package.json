@@ -133,6 +133,8 @@
     "@adonisjs/core": "^7.0.0",
     "@adonisjs/env": "^7.0.0",
     "@adonisjs/lucid": "^22.0.0",
+    "@adonisjs/queue": "*",
+    "@japa/plugin-adonisjs": "*",
     "@ai-sdk/amazon-bedrock": "*",
     "@ai-sdk/anthropic": "^1.0.0 || ^2.0.0 || ^3.0.0 || ^4.0.0",
     "@ai-sdk/azure": "*",
@@ -196,6 +198,12 @@
       "optional": true
     },
     "@adonisjs/lucid": {
+      "optional": true
+    },
+    "@adonisjs/queue": {
+      "optional": true
+    },
+    "@japa/plugin-adonisjs": {
       "optional": true
     },
     "@ai-sdk/amazon-bedrock": {

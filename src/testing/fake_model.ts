@@ -95,6 +95,8 @@ export interface FakeModelAssertions {
    * message's `providerOptions`, or in a tool's `providerOptions`. Used for prompt-cache markers.
    */
   assertProviderOption(path: string, value: unknown): void
+  /** Clear recorded calls and rewind the script to its first entry. */
+  reset(): void
 }
 
 /** A fake `LanguageModel` for tests: scripted answers, recorded calls, assertions. */
@@ -167,6 +169,10 @@ export function fakeModel(
       if (!found) {
         throw new FakeAssertionError(`no call has ${path} = ${JSON.stringify(value)} in its provider options`)
       }
+    },
+    reset() {
+      calls.length = 0
+      next = 0
     },
   }) satisfies FakeModelAssertions
 }

@@ -4,6 +4,84 @@ The `adonis-ai-kit/testing` module replaces the model, not the manager, so fallb
 
 ---
 
+## AdonisJS Testing Integration
+
+`adonis-ai-kit/testing` is additive on `@adonisjs/core` `^7.0.0`. It resets **your** `'ai'` container binding; it never
+mutates your app state destructively.
+
+### Reset / bind / restore the `'ai'` binding
+
+```ts
+import {
+  resetAi,
+  restoreAi,
+  bindAi,
+  bindFakeAi,
+  withFakeAi,
+  withFakeConversationStore,
+  resetAiForTest,
+} from 'adonis-ai-kit/testing'
+```
+
+- `resetAi(app)` / `restoreAi(app)`: restore `'ai'`. Uses `container.restore('ai')`, with `container.restoreAll()`
+  **fallback** when `restore` is unavailable. `container.swap` is class-only in `@adonisjs/fold` and is never called on
+  `'ai'`; the `'ai'` key is overridden with `container.bindValue('ai', …)`.
+- `bindAi(app, ai)`: `container.bindValue('ai', ai)`.
+- `bindFakeAi(app, fake)`: `container.bindValue('ai', fake)`.
+- `withFakeAi(app, fake, fn)`: `bindFakeAi`, `try { await fn(fake) } finally { resetAi(app) }`.
+- `withFakeConversationStore(app, store, fn)`: temporarily set `config.ai.conversations.store`, `try/finally` restore,
+  reset `'ai'`. `conversationStoreContract` still applies to `store`.
+- `resetAiForTest(app, options?)`: `resetAi` + optional lazy `@adonisjs/core/test_utils`, `@japa/plugin-adonisjs`,
+  `@adonisjs/lucid` / `@adonisjs/queue` hooks.
+
+```ts
+import { test } from '@japa/runner'
+import app from '@adonisjs/core/services/app'
+import { resetAi, resetAiForTest, withFakeAi } from 'adonis-ai-kit/testing'
+
+test.group('agent', (group) => {
+  group.each.setup(() => resetAiForTest(app))
+  group.each.teardown(() => resetAi(app))
+
+  test('answers from a fake model', async ({ assert }) => {
+    await withFakeAi(app, { generateText: async () => ({ text: 'ok' }) }, async () => {
+      /* ... */
+    })
+  })
+})
+```
+
+### Test-mode app state
+
+Works with `app.inTest`, `app.getMode() === 'test'`, `app.getEnvironment() === 'test'`, `app.usingVineJS`. There is **no**
+`app.env`, no `app.metaFiles`, no `app.errorHandler`; meta files live under `app.rcFile.metaFiles`. `AiProvider.start()`
+registers additive testing hooks in test mode. `isAiTestApp(app)`, `usingVineJS(app)`.
+
+### AdonisJS test utils & Japa
+
+`@adonisjs/core/test_utils` (`TestUtils`, `adonisTestUtils(app)`, the `'testUtils'` container binding) and
+`@japa/plugin-adonisjs` (`pluginAdonisJS(app)`, `japaAdonisJsPlugin(app)`) are supported; `resetAiForTest` works inside
+Japa `setup`/`teardown`. `@adonisjs/core` `services/test_utils` / `@adonisjs/core/services/app`.
+
+### Lucid & Queue (optional, lazy)
+
+- `lucidDatabaseTestUtils(app, connectionName?)`: `@adonisjs/lucid` `DatabaseTestUtils`
+  (`migrate`/`truncate`/`seed`/`wrapInGlobalTransaction`). Lucid registers `testUtils.db(...)` via
+  **`@adonisjs/lucid` `container.resolving('testUtils', …)`**; **`@adonisjs/lucid` `unique`/`exists`** VineJS rules and
+  `app.usingVineJS` are preserved. Optional `@adonisjs/lucid` `^22.0.0`. `@adonisjs/lucid` `plugins/db`.
+- `queueFakeAdapter(app)`: `@adonisjs/queue` `FakeAdapter`. Optional `@adonisjs/queue`.
+- Optional packages are **lazy-imported**; each helper is a **no-op when the package is missing**; `resetAi` never
+  clears `container.resolving('testUtils', …)` hooks, `unique`/`exists`, `app.usingVineJS`, `app.rcFile.metaFiles`, or
+  other swaps when `container.restore('ai')` is available. `@adonisjs/lucid` `DatabaseTestUtils`, `@adonisjs/queue`
+  `FakeAdapter`.
+
+### `fake_ai.stub`
+
+Scaffold a Japa test: `stubs/make/fake_ai.stub` (`fakeAiStub`) uses `withFakeAi(app, fake, fn)`. Renders
+`tests/unit/<name>`; `app.makePath`. No `app.env`.
+
+---
+
 ## Mocking Models & Tools
 
 Test interactions deterministically using `fakeModel`, `fakeProvider`, and `fakeTools`:

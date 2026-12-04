@@ -2,7 +2,7 @@ import { type ApplicationService } from '@adonisjs/core/types'
 import type { AiConfig } from '../src/types.js'
 import type { AiManager } from '../src/ai_manager.js'
 import type { AiEvent } from '../src/events/types.js'
-import { isWarmup, terminating, configGet } from '../src/adonis/index.js'
+import { isWarmup, inTest, terminating, configGet } from '../src/adonis/index.js'
 
 /** The event of one `type`, as the AdonisJS emitter sends it under `ai:<type>`. */
 type AiEventOf<T extends AiEvent['type']> = Extract<AiEvent, { type: T }>
@@ -89,13 +89,29 @@ export default class AiProvider {
     const app = this.app as ApplicationService
     // Warmup apps inspect the app without opening resources; `shutdown`/`ready` are not called.
     if (isWarmup(app)) return
-    if (this.terminatingRegistered) return
     // `app.terminating` is available on AdonisJS 7 apps; only mark registered once inside the branch.
-    if (typeof app.terminating === 'function') {
+    if (!this.terminatingRegistered && typeof app.terminating === 'function') {
       this.terminatingRegistered = true
       terminating(app, async () => {
         await this.shutdown()
       })
+    }
+    // AdonisJS testing: in test mode (`app.inTest`, `app.getMode()==='test'`, `app.getEnvironment()==='test'`),
+    // register additive testing hooks. `@adonisjs/core/test_utils`, `@japa/plugin-adonisjs`, `@adonisjs/lucid`
+    // (`container.resolving('testUtils', …)`, `unique`/`exists`, `app.usingVineJS`), `@adonisjs/queue` are optional
+    // and lazy. `container.swap` is never called on `'ai'`. Use `resetAiForTest` / `withFakeAi` from `adonis-ai-kit/testing`.
+    if (inTest(app)) {
+      await this.registerTestingHooks(app)
+    }
+  }
+
+  /** Register additive, lazy, no-op-safe testing hooks in test mode. */
+  async registerTestingHooks(app: ApplicationService): Promise<void> {
+    try {
+      const { registerAiTestingHooks } = await import('../src/testing/adonis.js')
+      registerAiTestingHooks(app)
+    } catch {
+      // optional testing hooks unavailable; never break app boot in test mode
     }
   }
 

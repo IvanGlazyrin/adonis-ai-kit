@@ -6,3 +6,6 @@ export const aiConfigStub = 'config/ai.stub'
 
 /** Conversations migration stub. */
 export const conversationsMigrationStub = 'migrations/create_ai_conversations_tables.stub'
+
+/** Fake AI test scaffold (`stubs/make/fake_ai.stub`), rendered via `codemods.makeUsingStub(stubsRoot, fakeAiStub, {})`. */
+export const fakeAiStub = 'make/fake_ai.stub'

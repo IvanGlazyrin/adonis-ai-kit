@@ -1,5 +1,13 @@
 import { ConversationConflictError, ConversationNotFoundError } from '../conversations/errors.js'
+import { MemoryConversationStore } from '../conversations/memory_store.js'
 import type { ConversationStore } from '../conversations/types.js'
+
+/** A fresh in-memory `ConversationStore` for tests. `conversationStoreContract` still applies. */
+export function fakeConversationStore(): ConversationStore {
+  return new MemoryConversationStore()
+}
+
+export type { ConversationStore }
 
 /** One check of the adapter contract. `run` throws when the adapter breaks the rule. */
 export interface ConversationStoreCheck {
