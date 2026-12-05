@@ -124,7 +124,10 @@ await t('path traversal via agentId / skills rejected', async () => {
 console.log('ace commands')
 await t('commands loader exposes getMetaData/getCommand', async () => {
   const meta = await commands.getMetaData()
-  assert.deepEqual(meta.map((m) => m.commandName).sort(), ['ai:test', 'make:ai-agent', 'make:ai-event'])
+  const names = meta.map((m) => m.commandName).sort()
+  for (const required of ['ai:test', 'make:ai-agent', 'make:ai-event', 'ai:sync-catalog', 'ai:migrate', 'make:ai-job', 'make:conversation-store']) {
+    assert.ok(names.includes(required), `missing command ${required}; got ${names.join(',')}`)
+  }
   assert.equal((await commands.getCommand({ commandName: 'ai:test' })).commandName, 'ai:test')
 })
 

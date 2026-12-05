@@ -28,8 +28,40 @@ function firstEnvValue(envNames: string[]): string | undefined {
   return undefined
 }
 
+/** Registered resolver instances, so `CatalogModelResolver.invalidateCache()` can reach them. */
+const cacheRegistry = new Set<CatalogModelResolver>()
+/** Timestamp of the last `invalidateCache()` call; informational. */
+let invalidatedAt = 0
+
+/** Monotonic counter bumped by `CatalogModelResolver.invalidateCache()`. */
+export function catalogCacheInvalidatedAt(): number {
+  return invalidatedAt
+}
+
 export class CatalogModelResolver implements ModelResolver {
-  constructor(private readonly options: CatalogModelResolverOptions) {}
+  /**
+   * Invalidates any cached catalog data for resolvers created by this kit. `CatalogModelResolver` reads through to
+   * `options.catalog.load()` on every `resolve`, but the underlying `ModelsDevSource` keeps its own in-memory/disk
+   * cache; this clears the kit-level memo registry. Pair with `ModelsDevSource.resetCache()` / `refresh()`
+   * (e.g. `ai:sync-catalog`). Never throws.
+   */
+  static invalidateCache(): void {
+    invalidatedAt = Date.now()
+    // Best-effort: reset any cacheable underlying catalog source (e.g. `ModelsDevSource.resetCache`).
+    for (const resolver of cacheRegistry) {
+      const catalog = (resolver as unknown as { options?: { catalog?: { resetCache?: () => void } } }).options?.catalog
+      try {
+        catalog?.resetCache?.()
+      } catch {
+        // never throw
+      }
+    }
+    cacheRegistry.clear()
+  }
+
+  constructor(private readonly options: CatalogModelResolverOptions) {
+    cacheRegistry.add(this)
+  }
 
   async resolve(ref?: string): Promise<ResolvedModel> {
     const { options } = this

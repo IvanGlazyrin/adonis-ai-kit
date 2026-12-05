@@ -18,6 +18,7 @@ export default class MakeAiEventCommand extends BaseCommand {
 
   static options: CommandOptions = {
     startApp: false,
+    staysAlive: false,
   }
 
   @args.string({ description: 'AI event name (e.g. call:completed, agent:finished, approval:pending)' })

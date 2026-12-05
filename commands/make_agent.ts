@@ -1,7 +1,7 @@
 import { BaseCommand, args, flags } from '@adonisjs/core/ace'
 import type { CommandOptions } from '@adonisjs/core/types/ace'
 import { appendFile, readFile } from 'node:fs/promises'
-import { stubsRoot } from '../stubs/main.js'
+import { stubsRoot, agentStub } from '../stubs/main.js'
 
 const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/
 /** Provider keys and model ids: letters, digits and `_ . / : @ -`. Nothing that can leave a string literal. */
@@ -14,6 +14,7 @@ export default class MakeAiAgentCommand extends BaseCommand {
 
   static options: CommandOptions = {
     startApp: false,
+    staysAlive: false,
   }
 
   @args.string({ description: 'Name of the AI Agent class (e.g. MarketAnalysis, SupportChat, Coder)' })
@@ -41,7 +42,7 @@ export default class MakeAiAgentCommand extends BaseCommand {
     const fileName = rawName.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase() + '_agent.ts'
 
     const codemods = await this.createCodemods()
-    const result = await codemods.makeUsingStub(stubsRoot, 'make/agent.stub', {
+    const result = await codemods.makeUsingStub(stubsRoot, agentStub, {
       fileName,
       className,
       agentName: `${rawName.toLowerCase()}-agent`,

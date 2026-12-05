@@ -1,0 +1,49 @@
+{{{
+  exports({ to: app.makePath('app/ai/jobs', fileName) })
+}}}
+import { Job } from '@adonisjs/queue'
+import type { JobOptions } from '@adonisjs/queue/types'
+import ai from 'adonis-ai-kit/services/main'
+
+/**
+ * {{ className }} — an AI job for @adonisjs/queue.
+ *
+ * Requires the optional @adonisjs/queue peer. Register it with @adonisjs/queue Locator
+ * (Locator.register / Locator.registerFromGlob) and register @adonisjs/queue commands.
+ * Kit make:ai-job does not shadow @adonisjs/queue make:job (use that for a plain queue job).
+ *
+ * Dispatch with {{ className }}.dispatch(payload).
+ */
+export default class {{ className }} extends Job<{{ className }}Payload> {
+  static options: JobOptions = {
+    queue: 'default',
+    maxRetries: 3,
+  }
+
+  async execute(): Promise<void> {
+    const prompt = this.payload.prompt
+    await ai.generateText({
+      agentName: '{{ jobName }}',
+      prompt,
+      provider: this.payload.provider,
+      model: this.payload.model,
+      maxOutputTokens: this.payload.maxOutputTokens,
+    })
+  }
+
+  async failed(error: Error): Promise<void> {
+    // TODO: report the failed job (logging, metrics, ...). @adonisjs/queue does not re-throw.
+    console.error('{{ className }} failed:', error.message)
+  }
+}
+
+export interface {{ className }}Payload {
+  /** Prompt for the AI call. */
+  prompt: string
+  /** Optional provider override. */
+  provider?: string
+  /** Optional model override. */
+  model?: string
+  /** Optional output token cap. */
+  maxOutputTokens?: number
+}

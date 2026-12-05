@@ -7,6 +7,11 @@ const loaders: Array<() => Promise<{ default: CommandClass }>> = [
   () => import('./ai_test.js'),
   () => import('./make_agent.js'),
   () => import('./make_ai_event.js'),
+  // AdonisJS 7 Ace additions (additive; optional `@adonisjs/lucid`/`@adonisjs/queue` stay lazy inside each command).
+  () => import('./ai_sync_catalog.js'),
+  () => import('./ai_migrate.js'),
+  () => import('./make_ai_job.js'),
+  () => import('./make_conversation_store.js'),
 ]
 
 let cachedMetaData: CommandMetaData[] | undefined

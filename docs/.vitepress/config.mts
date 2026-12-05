@@ -111,6 +111,7 @@ export default defineConfig({
         items: [
           { text: 'Testing & Test Doubles', link: '/guide/testing' },
           { text: 'Ace CLI Commands', link: '/guide/cli' },
+          { text: 'Ace Commands (AdonisJS 7)', link: '/guide/ace' },
           { text: 'Complete Single-Page Reference', link: '/ai-sdk' },
         ],
       },

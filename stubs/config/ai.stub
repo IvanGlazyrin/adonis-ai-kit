@@ -29,9 +29,12 @@ export default defineConfig({
     mode: 'blocking',
   },
 
-  // Conversation history. Without store, an in-memory store is used. Use LucidConversationStore (adonis-ai-kit/lucid).
+  // Conversation history. Without store, an in-memory store is used. Use LucidConversationStore (adonis-ai-kit/lucid)
+  // or a custom ConversationStore scaffolded with make:conversation-store. Durable store is required for
+  // approvals.mode resumable. With @adonisjs/lucid, publish + run migrations: node ace ai:migrate (migration:run).
   conversations: {},
 })
 
+// Verify models with node ace ai:test. Refresh the models.dev catalog with node ace ai:sync-catalog.
 // re-export @adonisjs/env Env type for consumers
 export type EnvFromKit = Env

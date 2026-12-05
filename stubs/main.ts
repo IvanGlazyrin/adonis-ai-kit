@@ -9,3 +9,18 @@ export const conversationsMigrationStub = 'migrations/create_ai_conversations_ta
 
 /** Fake AI test scaffold (`stubs/make/fake_ai.stub`), rendered via `codemods.makeUsingStub(stubsRoot, fakeAiStub, {})`. */
 export const fakeAiStub = 'make/fake_ai.stub'
+
+/** `make:ai-event` appended snippet stub. */
+export const aiEventStub = 'make/ai_event.stub'
+
+/** `start/events.ts` stub used by `make:ai-event`. */
+export const startEventsStub = 'start/events.stub'
+
+/** `make:ai-agent` scaffold stub. */
+export const agentStub = 'make/agent.stub'
+
+/** `make:ai-job` scaffold stub (`@adonisjs/queue` `Job`; optional peer). */
+export const aiJobStub = 'make/ai_job.stub'
+
+/** `make:conversation-store` scaffold stub (`ConversationStore` implementation). */
+export const conversationStoreStub = 'make/conversation_store.stub'

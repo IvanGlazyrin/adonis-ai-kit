@@ -1,0 +1,53 @@
+{{{
+  exports({ to: app.makePath('app/ai/conversation_stores', fileName) })
+}}}
+import type {
+  ConversationChange,
+  ConversationListResult,
+  ConversationPage,
+  ConversationRecord,
+  ConversationStore,
+} from 'adonis-ai-kit/conversations'
+
+/**
+ * {{ className }} — a custom ConversationStore.
+ *
+ * Implement persistence. durable MUST be true for approvals.mode = 'resumable'.
+ * Every method that takes an owner must treat a conversation of another owner as absent; the kit re-checks.
+ * Run conversationStoreContract(() => new {{ className }}(), test) from adonis-ai-kit/testing to verify.
+ * Throw ConversationConflictError on stale expectedVersion; ConversationNotFoundError for unknown / other-owner.
+ *
+ * Wire it in config/ai.ts: conversations: { store: new {{ className }}() }.
+ */
+export class {{ className }} implements ConversationStore {
+  /** true when records survive a process restart. */
+  readonly durable = true
+
+  async create(owner: string, init?: { agentName?: string; metadata?: Record<string, unknown> }): Promise<ConversationRecord> {
+    // TODO: persist a new conversation owned by owner.
+    throw new Error('not implemented')
+  }
+
+  async load(id: string, owner: string): Promise<ConversationRecord | null> {
+    // TODO: return the record, or null when unknown / owned by another owner.
+    throw new Error('not implemented')
+  }
+
+  async append(id: string, owner: string, change: ConversationChange): Promise<{ version: number }> {
+    // TODO: append change.messages, bump version, compare-and-set change.expectedVersion
+    // (throw ConversationConflictError on stale, ConversationNotFoundError for unknown / other-owner).
+    throw new Error('not implemented')
+  }
+
+  async list(owner: string, page?: ConversationPage): Promise<ConversationListResult> {
+    // TODO: list conversations for owner.
+    throw new Error('not implemented')
+  }
+
+  async delete(id: string, owner: string): Promise<boolean> {
+    // TODO: false when unknown / owned by another owner.
+    throw new Error('not implemented')
+  }
+}
+
+export default {{ className }}

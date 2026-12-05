@@ -1,5 +1,6 @@
 import { BaseCommand, flags } from '@adonisjs/core/ace'
 import type { CommandOptions } from '@adonisjs/core/types/ace'
+import { sanitizeModelTestError } from '../src/models/test_model.js'
 
 export default class AiTestCommand extends BaseCommand {
   static commandName = 'ai:test'
@@ -45,48 +46,56 @@ export default class AiTestCommand extends BaseCommand {
       }
 
       const testModel = this.model ?? pConfig.defaultModel ?? 'default'
-      const start = Date.now()
+      const providerSecret =
+        pConfig && 'apiKey' in pConfig && typeof (pConfig as { apiKey?: unknown }).apiKey === 'string'
+          ? (pConfig as { apiKey?: string }).apiKey
+          : undefined
+      // `AiManager.testModel`: no circuit-breaker / cost-tracker side effects; secrets are redacted from safeMessage.
+      const ref = this.model ? `${pName}/${this.model}` : pName
 
       try {
-        const response = await ai.generateText({
-          provider: pName,
-          model: this.model,
-          prompt: this.testPrompt || "Respond with PONG and your model identity in 10 words or less.",
-          maxOutputTokens: 50,
-          agentName: 'ace-ai-test',
+        const result = await ai.testModel(ref, {
+          prompt: this.testPrompt || 'Respond with PONG and your model identity in 10 words or less.',
         })
 
-        const latency = Date.now() - start
-        const stats = ai.getCircuitBreaker().getStats(`${response.provider}:${response.model}`)
-        // A fallback provider answering is NOT a pass for the provider under test
-        const answeredByFallback = response.provider !== pName
+        const stats = ai.getCircuitBreaker().getStats(`${pName}:${result.model}`)
 
-        table.row([
-          this.colors.cyan(pName),
-          response.model,
-          answeredByFallback
-            ? this.colors.yellow(`⚠ FALLBACK (${response.provider})`)
-            : this.colors.green('✔ OK'),
-          `${latency}ms`,
-          this.colors.green(stats.state.toUpperCase()),
-          response.costUsd !== undefined ? `$${response.costUsd.toFixed(6)}` : 'N/A',
-        ])
-
-        this.ui.logger.info(`[${pName}] Output: "${response.text.trim()}"`)
+        if (result.ok) {
+          table.row([
+            this.colors.cyan(pName),
+            result.model,
+            this.colors.green('✔ OK'),
+            `${result.latencyMs}ms`,
+            this.colors.green(stats.state.toUpperCase()),
+            'N/A',
+          ])
+          this.ui.logger.info(`[${pName}] Output: "${(result.response ?? '').trim()}"`)
+        } else {
+          table.row([
+            this.colors.cyan(pName),
+            result.model || testModel,
+            this.colors.red('✖ FAILED'),
+            `${result.latencyMs}ms`,
+            this.colors.red(stats.state.toUpperCase()),
+            'N/A',
+          ])
+          // `safeMessage` already redacted by `sanitizeModelTestError`; re-apply with `extraSecrets`/`providerSecret`.
+          this.ui.logger.error(`[${pName}] Error: ${sanitizeModelTestError(result.safeMessage ?? 'unknown error', [providerSecret])}`)
+        }
       } catch (err: any) {
-        const latency = Date.now() - start
         const stats = ai.getCircuitBreaker().getStats(`${pName}:${testModel}`)
-
         table.row([
           this.colors.cyan(pName),
           testModel,
           this.colors.red('✖ FAILED'),
-          `${latency}ms`,
+          `0ms`,
           this.colors.red(stats.state.toUpperCase()),
           'N/A',
         ])
-
-        this.ui.logger.error(`[${pName}] Error: ${err.message}`)
+        // `extraSecrets` / `providerSecret` masking on top of `AiManager.testModel`.
+        this.ui.logger.error(
+          `[${pName}] Error: ${sanitizeModelTestError(err instanceof Error ? err.message : String(err), [providerSecret])}`
+        )
       }
     }
 
