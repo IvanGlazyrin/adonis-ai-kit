@@ -64,7 +64,11 @@ export default class AiProvider {
       const { AiManager } = await import('../src/ai_manager.js')
       const { emitterObserver } = await import('../src/events/emitter_observer.js')
       // `app.config` (no `app.env`); supports `configProvider` (`defineAiConfigProvider`); `configGet` wrapper.
-      const config = await resolveAiConfig(this.app)
+      const rawConfig = await resolveAiConfig(this.app)
+      // Auto-wire a durable `LucidConversationStore` when `@adonisjs/lucid` is present and
+      // `conversations.durable` / `conversations.store === 'lucid'`; `MemoryConversationStore` otherwise.
+      const { wireLucidConversations } = await import('../src/lucid/lucid_resolving.js')
+      const config = await wireLucidConversations(this.app, rawConfig)
       const logger = await this.app.container.make('logger')
       const emitter = await this.app.container.make('emitter')
       this.manager = new AiManager(config, {

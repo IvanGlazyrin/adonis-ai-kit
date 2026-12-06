@@ -11,7 +11,7 @@ import { stopOnBudget } from './budget/stop_condition.js'
 import { CallEvents, deliverEvent, observerSink } from './call_events.js'
 import { type ModelsDevSource, resolveCatalogProviderId } from './catalog/source.js'
 import { CircuitBreaker } from './circuit_breaker.js'
-import { Conversations, type ConversationTurn } from './conversations/conversations.js'
+import { Conversations, conversationStoreOf, type ConversationTurn } from './conversations/conversations.js'
 import { classifyErrorClass } from './error_classifier.js'
 import { AiException, BudgetExceededError, ProviderConfigError } from './errors.js'
 import type { AiObserver } from './events/types.js'
@@ -266,7 +266,7 @@ export class AiManager {
    */
   get conversations(): Conversations {
     return (this.conversationService ??= new Conversations({
-      store: this.config.conversations?.store,
+      store: conversationStoreOf(this.config.conversations),
       logger: this.logger,
       now: () => this.approvalNow(),
       runner: { generate: (options, resume) => this.observedTextTurn(options, resume) },

@@ -80,6 +80,7 @@ export default defineConfig({
           { text: 'Text & Chat Generation', link: '/guide/text-and-chat' },
           { text: 'Streaming & SSE Macro', link: '/guide/streaming' },
           { text: 'Conversations & History', link: '/guide/conversations' },
+          { text: 'Lucid persistence', link: '/guide/lucid' },
         ],
       },
       {
@@ -100,6 +101,7 @@ export default defineConfig({
         items: [
           { text: 'Failover & Circuit Breaker', link: '/guide/resilience-and-fallbacks' },
           { text: 'Token Budget & Live Cost', link: '/guide/budget-and-cost' },
+          { text: 'Cost tracking & budget', link: '/guide/budget' },
           { text: 'Events & Observability', link: '/guide/observability' },
           { text: 'Events', link: '/guide/events' },
           { text: 'Live Catalog (models.dev)', link: '/guide/catalog' },

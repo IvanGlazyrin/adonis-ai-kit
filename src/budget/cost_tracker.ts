@@ -1,6 +1,8 @@
 import type {
   AgentCostRecord,
   AgentCostSummary,
+  CostSink,
+  CostSinkFn,
   Logger,
   ModelPricing,
   TokenUsageDetails,
@@ -8,6 +10,21 @@ import type {
 import { emitAiEvent } from '../events/agent_events.js'
 import type { AiObserver } from '../events/types.js'
 import type { TokenUsage } from '../types.js'
+/**
+ * Thrown when a cost sink fails. A sink error is logged and **never breaks the caller** (`CostTracker` swallows it;
+ * `AiManager` is never broken by a sink). `LucidCostSink` wraps database failures in this. Kept self-contained
+ * (no `AiException` import) so `src/budget` stays portable.
+ */
+export class CostSinkError extends Error {
+  /** `E_AI_COST_SINK_ERROR`. */
+  readonly code = 'E_AI_COST_SINK_ERROR'
+
+  constructor(message: string, cause?: unknown) {
+    super(message)
+    this.name = 'CostSinkError'
+    if (cause !== undefined) this.cause = cause
+  }
+}
 import {
   DEFAULT_MODEL_PRICING,
   computeCost,
@@ -30,8 +47,10 @@ export interface CostTrackerOptions {
   /**
    * Called for every recorded entry, e.g. to persist it to a database. It may be async, but the
    * tracker never awaits it. A thrown error or a rejected promise is logged and never breaks the caller.
+   * A `CostSink`: `(record) => ...` or `{ record(record) {...} }` (e.g. `LucidCostSink`). Failures raise
+   * `CostSinkError`, which is logged and swallowed. Sink failure never breaks `AiManager`.
    */
-  sink?: (record: AgentCostRecord) => void | Promise<void>
+  sink?: CostSink
   /**
    * When set, every recorded entry is also reported as an `ai:cost` event (`cost` `AiEvent`) to this observer.
    * `callId`/`runId`/`conversationId`/`owner` are read from `entry.metadata`. Observer errors are swallowed.
@@ -48,6 +67,17 @@ interface Aggregate {
 
 const DEFAULT_MAX_RECORDS = 10_000
 const MAX_WARNED_MODELS = 1_000
+
+/** Normalize a `CostSink` to a callable; `undefined` when none. */
+function costSinkOf(sink: CostSink | undefined): CostSinkFn | undefined {
+  if (sink === undefined || sink === null) return undefined
+  if (typeof sink === 'function') return sink
+  if (typeof (sink as { record?: unknown }).record === 'function') {
+    const obj = sink as { record: (record: AgentCostRecord) => void | Promise<void> }
+    return (record: AgentCostRecord) => obj.record(record)
+  }
+  return undefined
+}
 
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
   return (
@@ -80,7 +110,7 @@ export class CostTracker {
   private ringStart = 0
   private ringSize = 0
   private maxRecords: number
-  private sink?: (record: AgentCostRecord) => void | Promise<void>
+  private sink?: CostSinkFn
   private observer?: AiObserver
 
   private byAgent = new Map<string, Aggregate>()
@@ -99,7 +129,7 @@ export class CostTracker {
       throw new RangeError(`[CostTracker] maxRecords must be a non-negative integer, got ${max}`)
     }
     this.maxRecords = max
-    this.sink = opts.sink
+    this.sink = costSinkOf(opts.sink)
     this.observer = opts.observer
     if (opts.pricing) {
       this.setPricing(opts.pricing)

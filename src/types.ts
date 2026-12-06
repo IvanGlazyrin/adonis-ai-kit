@@ -11,7 +11,7 @@ import type {
   ToolCallRepairFunction,
   ToolSet,
 } from 'ai'
-import type { AgentCostRecord, ModelPricing } from './budget/types.js'
+import type { CostSink, ModelPricing } from './budget/types.js'
 import type { ActionGuard, ToolPermission } from './guard/types.js'
 import type { ConfirmationService } from './guard/confirmation.js'
 import type { AcpPermissionPolicy, AcpProviderConfig } from './acp/types.js'
@@ -141,11 +141,12 @@ export interface BudgetConfig {
    */
   enforce?: boolean
   /**
-   * Called for every cost record, e.g. to persist it to a database. It may be async, but it is
-   * never awaited; a thrown error or a rejection is logged and never fails the call.
-   * Read only when the manager creates its own `CostTracker`.
+   * Called for every cost record, e.g. to persist it to a database. A `CostSink`: `(record) => ...` or
+   * `{ record(record) {...} }` (e.g. `LucidCostSink` writing `llm_cost_records`). It may be async, but it is
+   * never awaited; a thrown error or a rejection is logged (`CostSinkError`) and never fails the call; no sink
+   * failure breaks `AiManager`. Read only when the manager creates its own `CostTracker`.
    */
-  sink?: (record: AgentCostRecord) => void | Promise<void>
+  sink?: CostSink
   /**
    * Maximum number of cost records kept in memory (oldest evicted first); `0` keeps aggregates only.
    * Default: 10_000. Read only when the manager creates its own `CostTracker`.
@@ -262,8 +263,21 @@ export interface AiConfig {
    * `fakeLanguageModels()` (from `adonis-ai-kit/testing`) is a test replacement.
    */
   languageModels?: LanguageModelSource
-  /** Conversation history (see `adonis-ai-kit/conversations`). Without `store`, an in-memory store is used. */
-  conversations?: { store?: ConversationStore }
+  /**
+   * Conversation history (see `adonis-ai-kit/conversations`). Without `store`, an in-memory store is used
+   * (`MemoryConversationStore`, `durable: false`).
+   *
+   * - `store`: a `ConversationStore`, `'memory'`, or `'lucid'`. `'lucid'` (and `durable`, when `@adonisjs/lucid`
+   *   is present) auto-wires a durable `LucidConversationStore` resolving `lucid.db`
+   *   (`app.container.make('lucid.db')`, else `@adonisjs/lucid/services/db`). When Lucid is present and
+   *   `conversations.durable === true`, a `LucidConversationStore` is used by default; `MemoryConversationStore`
+   *   remains the default otherwise.
+   * - `durable`: request a durable store. With `@adonisjs/lucid`, auto-wires `LucidConversationStore`.
+   *   `approvals.mode: 'resumable'` requires a durable store (`conversations.durable`/`store`, or
+   *   `approvals.allowVolatileStore`); `LucidConversationStore.durable === true`.
+   * - `connection` / `conversationsTable` / `messagesTable`: passed to an auto-wired `LucidConversationStore`.
+   */
+  conversations?: ConversationsConfig
   /**
    * Default for `ModelChainCallOptions.fallbackOnCredentialErrors`: whether a model chain moves on to the next
    * entry after a 401, 403 or 402. Default: true.
@@ -294,6 +308,20 @@ export interface AiConfig {
  * Secrets are never serialized in clear; see `serializeAs` / `redactSecret` / `ApprovalSecret`.
  */
 export type SerializeAs = string | null
+
+/** `AiConfig.conversations`. */
+export interface ConversationsConfig {
+  /** `ConversationStore`, `'memory'`, or `'lucid'`. */
+  store?: ConversationStore | 'memory' | 'lucid'
+  /** Request a durable store; with `@adonisjs/lucid`, auto-wires `LucidConversationStore`. */
+  durable?: boolean
+  /** Lucid connection name for an auto-wired `LucidConversationStore`. */
+  connection?: string
+  /** Conversations table for an auto-wired `LucidConversationStore`. Default `'ai_conversations'`. */
+  conversationsTable?: string
+  /** Messages table for an auto-wired `LucidConversationStore`. Default `'ai_conversation_messages'`. */
+  messagesTable?: string
+}
 
 /** Options shared by calls that can run over a dynamic model chain. */
 export interface ModelChainCallOptions {

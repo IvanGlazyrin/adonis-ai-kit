@@ -17,8 +17,15 @@ import type {
   JsonValue,
 } from '../conversations/types.js'
 
-const DEFAULT_CONVERSATIONS_TABLE = 'ai_conversations'
-const DEFAULT_MESSAGES_TABLE = 'ai_conversation_messages'
+/** Default conversation-header table. */
+export const DEFAULT_CONVERSATIONS_TABLE = 'ai_conversations'
+/** Default conversation-message table. */
+export const DEFAULT_MESSAGES_TABLE = 'ai_conversation_messages'
+/** Alias of `DEFAULT_CONVERSATIONS_TABLE`. */
+export const DEFAULT_LUCID_CONVERSATIONS_TABLE = DEFAULT_CONVERSATIONS_TABLE
+/** Alias of `DEFAULT_MESSAGES_TABLE`. */
+export const DEFAULT_LUCID_MESSAGES_TABLE = DEFAULT_MESSAGES_TABLE
+
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
 
@@ -121,21 +128,26 @@ function toSummary(row: ConversationRow): ConversationSummary {
  */
 export class LucidConversationStore implements ConversationStore {
   readonly durable = true
-  private readonly connection?: string
-  private readonly conversationsTable: string
-  private readonly messagesTable: string
+  /** Conversation store kind marker. */
+  readonly storeKind = 'lucid' as const
+  /** Lucid connection name, when set. */
+  readonly connectionName?: string
+  /** Conversation-header table. */
+  readonly conversationsTable: string
+  /** Conversation-message table. */
+  readonly messagesTable: string
 
   constructor(
     private readonly db: Database,
     options: LucidConversationStoreOptions = {}
   ) {
-    this.connection = options.connection
+    this.connectionName = options.connection
     this.conversationsTable = options.conversationsTable ?? DEFAULT_CONVERSATIONS_TABLE
     this.messagesTable = options.messagesTable ?? DEFAULT_MESSAGES_TABLE
   }
 
   private client(): QueryClientContract | TransactionClientContract {
-    return this.connection ? this.db.connection(this.connection) : this.db.connection()
+    return this.connectionName ? this.db.connection(this.connectionName) : this.db.connection()
   }
 
   async create(

@@ -52,6 +52,27 @@ export interface ConversationTurn {
   commit(responseMessages: ModelMessage[], extra?: { input?: ModelMessage[]; state?: JsonValue | null }): Promise<number>
 }
 
+/**
+ * Resolve `AiConfig.conversations` to a `ConversationStore`. `'memory'` -> `MemoryConversationStore`.
+ * `'lucid'` must have been wired to a `LucidConversationStore` (e.g. by `AiProvider`); otherwise a config error.
+ * An explicit `ConversationStore` is returned as-is. Default: `MemoryConversationStore`.
+ */
+export function conversationStoreOf(
+  conversations:
+    | { store?: ConversationStore | 'memory' | 'lucid'; durable?: boolean; connection?: string; conversationsTable?: string; messagesTable?: string }
+    | undefined
+): ConversationStore {
+  const store = conversations?.store
+  if (store === undefined || store === null || store === 'memory') return new MemoryConversationStore()
+  if (store === 'lucid') {
+    throw new AiException(
+      "conversations.store 'lucid' must be wired to a LucidConversationStore (resolve 'lucid.db'); use lucidConversationStore(app, ...) or the AdonisJS provider",
+      'E_AI_CONFIG_ERROR'
+    )
+  }
+  return store
+}
+
 /** The owner must be a non-blank string. It is an opaque key, compared with `===`. */
 function assertOwner(owner: unknown): asserts owner is string {
   if (typeof owner !== 'string' || owner.trim() === '') {

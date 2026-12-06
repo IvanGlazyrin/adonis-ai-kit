@@ -7,6 +7,9 @@ export const aiConfigStub = 'config/ai.stub'
 /** Conversations migration stub. */
 export const conversationsMigrationStub = 'migrations/create_ai_conversations_tables.stub'
 
+/** `llm_cost_records` migration stub (`LucidCostSink`, `CostTracker.sink`; `@adonisjs/lucid` `migration:run`). */
+export const llmCostRecordsMigrationStub = 'migrations/create_llm_cost_records_table.stub'
+
 /** Fake AI test scaffold (`stubs/make/fake_ai.stub`), rendered via `codemods.makeUsingStub(stubsRoot, fakeAiStub, {})`. */
 export const fakeAiStub = 'make/fake_ai.stub'
 

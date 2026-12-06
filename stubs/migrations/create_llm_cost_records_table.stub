@@ -1,0 +1,39 @@
+{{{
+  exports({ to: app.migrationsPath(`${Date.now()}_create_llm_cost_records_table.ts`) })
+}}}
+import { BaseSchema } from '@adonisjs/lucid/schema'
+
+/**
+ * `llm_cost_records`: one row per model call, written by `LucidCostSink` (`adonis-ai-kit/lucid`).
+ * Run with `@adonisjs/lucid` `migration:run` (`node ace migration:run`); register `@adonisjs/lucid/commands`.
+ */
+export default class extends BaseSchema {
+  async up() {
+    this.schema.createTable('llm_cost_records', (table) => {
+      table.increments('id').primary()
+      table.string('agent_name').notNullable()
+      table.string('provider').nullable()
+      table.string('model').notNullable()
+      table.integer('input_tokens').notNullable().defaultTo(0)
+      table.integer('output_tokens').notNullable().defaultTo(0)
+      table.integer('cache_read_tokens').notNullable().defaultTo(0)
+      table.integer('cache_write_tokens').notNullable().defaultTo(0)
+      table.integer('reasoning_tokens').notNullable().defaultTo(0)
+      table.integer('total_tokens').notNullable().defaultTo(0)
+      table.double('cost_usd').notNullable().defaultTo(0)
+      table.integer('duration_ms').notNullable().defaultTo(0)
+      table.string('conversation_id').nullable()
+      table.string('owner').nullable()
+      table.string('call_id').nullable()
+      table.string('run_id').nullable()
+      table.text('metadata').nullable()
+      table.timestamp('created_at').notNullable()
+      table.index(['agent_name', 'created_at'])
+      table.index(['owner', 'created_at'])
+    })
+  }
+
+  async down() {
+    this.schema.dropTable('llm_cost_records')
+  }
+}
