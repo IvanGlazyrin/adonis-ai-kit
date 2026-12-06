@@ -57,3 +57,7 @@ Failing tests first (`lucidConversationStore is not a function`, `CostSink`, `Co
 ## Fix round 1/5 verification
 
 TDD + gates green: `npm run typecheck`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`, `npm run test:regression`, `npm run docs:build`. **1003 passed, 1 skipped.** `tests/unit/lucid tests/unit/budget tests/unit/conversations` → 128. `tests/unit/configure.spec.ts` updated: `files.length===2` (conversations + `llm_cost_records`); `migration:run`.
+
+## Fix round 2/5
+
+- `CostSinkError` moved below **all** imports in `src/budget/cost_tracker.ts`, including `./pricing.js`; no statements between `import`s; `import/first`. No other changes. Re-ran `npm run typecheck`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`, `npm run test:regression`, `npm run docs:build`. **1003 passed, 1 skipped.** Preserved rest.

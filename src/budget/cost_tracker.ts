@@ -10,6 +10,13 @@ import type {
 import { emitAiEvent } from '../events/agent_events.js'
 import type { AiObserver } from '../events/types.js'
 import type { TokenUsage } from '../types.js'
+import {
+  DEFAULT_MODEL_PRICING,
+  computeCost,
+  lookupPricing,
+  normalizeModelName,
+  toSafeTokens,
+} from './pricing.js'
 
 /**
  * Thrown when a cost sink fails. A sink error is logged and **never breaks the caller** (`CostTracker` swallows it;
@@ -26,13 +33,6 @@ export class CostSinkError extends Error {
     if (cause !== undefined) this.cause = cause
   }
 }
-import {
-  DEFAULT_MODEL_PRICING,
-  computeCost,
-  lookupPricing,
-  normalizeModelName,
-  toSafeTokens,
-} from './pricing.js'
 
 export interface CostTrackerOptions {
   pricing?: Record<string, ModelPricing>
