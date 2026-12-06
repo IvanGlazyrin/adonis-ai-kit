@@ -9,7 +9,7 @@ const quiet = { info() {}, warn() {}, error() {}, debug() {} }
 test.group('CostTracker', () => {
   test('CostSink function receives AgentCostRecord', async ({ assert }) => {
     const got: AgentCostRecord[] = []
-    const sink: CostSink = (record) => { got.push(record) }
+    const sink: CostSinkFn = (record) => { got.push(record) }
     const tracker = new CostTracker({ sink, logger: quiet })
     tracker.record(entry)
     assert.lengthOf(got, 1)
@@ -36,7 +36,7 @@ test.group('CostTracker', () => {
     assert.equal(tracker.getTotalCalls(), 1)
     assert.isAtLeast(warnings.length, 1)
 
-    const asyncSink: CostSink = () => Promise.reject(new CostSinkError('async boom'))
+    const asyncSink: CostSinkFn = () => Promise.reject(new CostSinkError('async boom'))
     const tracker2 = new CostTracker({ sink: asyncSink, logger: quiet })
     tracker2.record(entry)
     await new Promise<void>((r) => setImmediate(r))

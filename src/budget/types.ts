@@ -1,14 +1,20 @@
 export type { Logger } from '../logger.js'
 
 /**
- * A cost sink receives one {@link AgentCostRecord} per recorded call. It may be async; a thrown error or a
- * rejection is logged and never breaks the caller. Either a plain `(record) => ...` function or an object with a
- * `record(record)` method (for example `LucidCostSink`) is accepted. `CostSinkError` is used to wrap sink failures.
+ * A plain `(record) => ...` cost sink. May be async; a thrown error / rejection is logged and never breaks the caller.
  */
 export type CostSinkFn = (record: AgentCostRecord) => void | Promise<void>
 
-/** A `CostSink` is a `(record) => void | Promise<void>` or an object exposing `record(record)`. */
-export type CostSink = CostSinkFn | { record(record: AgentCostRecord): void | Promise<void> }
+/**
+ * A cost sink object: `record(record)` for every `AgentCostRecord`. May be async; a thrown error / rejection is
+ * logged (`CostSinkError`) and never breaks the caller. `LucidCostSink` implements `CostSink`.
+ */
+export interface CostSink {
+  record(record: AgentCostRecord): void | Promise<void>
+}
+
+/** A `CostSinkFn` or a `CostSink`. Accepted by `CostTracker.sink` / `BudgetConfig.sink`. */
+export type CostSinkLike = CostSinkFn | CostSink
 
 export interface ModelPricing {
   /** Price in USD per 1M input tokens (non-cached input) */

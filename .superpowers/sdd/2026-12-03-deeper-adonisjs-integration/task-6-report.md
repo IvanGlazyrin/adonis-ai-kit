@@ -44,3 +44,16 @@ Additive on `@adonisjs/core` `^7.0.0`; `@adonisjs/lucid` `^22.0.0` optional peer
 ## TDD
 
 Failing tests first (`lucidConversationStore is not a function`, `CostSink`, `CostSinkError`, `LucidCostSink`, `lucidResolving`, `wireLucidConversations`, provider auto-wire, `approvals.mode='resumable'` durable, `maxRecords`, `enforce`, `llm_cost_records`, `llmCostRecordOf`) → green.
+
+---
+
+## Fix round 1/5
+
+- **`CostSinkError` placement**: moved `CostSinkError` below all imports in `src/budget/cost_tracker.ts` (import/first; no statements between imports).
+- **`configure.ts` `llm_cost_records` scaffolding**: `configure` now `codemods.makeUsingStub(stubsRoot, llmCostRecordsMigrationStub, {})`, scaffolds `create_llm_cost_records_table` (not merely a note), then invokes/advises `@adonisjs/lucid` `migration:run` (`kernel.hasCommand`+`kernel.exec`, fallback `node ace migration:run`; optional; never own runner; `@adonisjs/lucid` `commands` app-owned). Conversations migration preserved. `LUCID_MIGRATION_RUN_COMMAND='migration:run'`. **No backticks in rendered stub body** (`create_llm_cost_records_table.stub`; tempura). `@adonisjs/lucid` optional.
+- **`LucidCostSink implements CostSink`.** `CostSink` redefined as `interface CostSink { record(record: AgentCostRecord): void|Promise<void> }`; `CostSinkFn` `(record)=>void|Promise<void>`; `CostSinkLike=CostSinkFn|CostSink`. `CostTracker.sink?: CostSinkFn|CostSink`; `BudgetConfig.sink?: CostSink|CostSinkFn`; `CostTracker` `costSinkOf` normalizes fn|object; not awaited; swallowed; `CostSinkError`. `CostSink` preserved + `LucidCostSink`. (plain `CostSinkFn` still accepted.)
+- **`ConversationsConfig`.** `src/types.ts` `AiConfig.conversations`. Reuse `ConversationsConfig` for `conversationStoreOf` and `wireLucidConversations`; `LucidConversationsShape=ConversationsConfig`. `@adonisjs/lucid` `app.usingVineJS`, `container.resolving`, `DatabaseTestUtils`, `unique`/`exists`, `@adonisjs/lucid/database`, `@adonisjs/lucid/schema`, `migration`, `migration:run`, no `app.env`/`app.metaFiles`/`app.errorHandler`, `app.rcFile.metaFiles`, `app.getMode`, no `container.swap('ai')`, `@adonisjs/core ^7.0.0`, `@adonisjs/lucid ^22.0.0` optional lazy; `approvals`, `approvals.mode='resumable'`, `CostTracker`, `CostSink`, `CostSinkError`, `LucidConversationStore`, `ConversationStore`, `MemoryConversationStore`, `conversationStoreContract`, `conversation.owner`, secret masking preserved.
+
+## Fix round 1/5 verification
+
+TDD + gates green: `npm run typecheck`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`, `npm run test:regression`, `npm run docs:build`. **1003 passed, 1 skipped.** `tests/unit/lucid tests/unit/budget tests/unit/conversations` → 128. `tests/unit/configure.spec.ts` updated: `files.length===2` (conversations + `llm_cost_records`); `migration:run`.

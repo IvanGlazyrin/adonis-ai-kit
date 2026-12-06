@@ -10,6 +10,7 @@ import type {
 import { emitAiEvent } from '../events/agent_events.js'
 import type { AiObserver } from '../events/types.js'
 import type { TokenUsage } from '../types.js'
+
 /**
  * Thrown when a cost sink fails. A sink error is logged and **never breaks the caller** (`CostTracker` swallows it;
  * `AiManager` is never broken by a sink). `LucidCostSink` wraps database failures in this. Kept self-contained
@@ -47,10 +48,10 @@ export interface CostTrackerOptions {
   /**
    * Called for every recorded entry, e.g. to persist it to a database. It may be async, but the
    * tracker never awaits it. A thrown error or a rejected promise is logged and never breaks the caller.
-   * A `CostSink`: `(record) => ...` or `{ record(record) {...} }` (e.g. `LucidCostSink`). Failures raise
-   * `CostSinkError`, which is logged and swallowed. Sink failure never breaks `AiManager`.
+   * A `CostSinkFn` `(record) => ...` or a `CostSink` `{ record(record) {...} }` (e.g. `LucidCostSink`). Failures
+   * raise `CostSinkError`, which is logged and swallowed. Sink failure never breaks `AiManager`.
    */
-  sink?: CostSink
+  sink?: CostSinkFn | CostSink
   /**
    * When set, every recorded entry is also reported as an `ai:cost` event (`cost` `AiEvent`) to this observer.
    * `callId`/`runId`/`conversationId`/`owner` are read from `entry.metadata`. Observer errors are swallowed.
@@ -68,12 +69,12 @@ interface Aggregate {
 const DEFAULT_MAX_RECORDS = 10_000
 const MAX_WARNED_MODELS = 1_000
 
-/** Normalize a `CostSink` to a callable; `undefined` when none. */
-function costSinkOf(sink: CostSink | undefined): CostSinkFn | undefined {
+/** Normalize a `CostSinkFn | CostSink` to a callable; `undefined` when none. */
+function costSinkOf(sink: CostSinkFn | CostSink | undefined): CostSinkFn | undefined {
   if (sink === undefined || sink === null) return undefined
   if (typeof sink === 'function') return sink
   if (typeof (sink as { record?: unknown }).record === 'function') {
-    const obj = sink as { record: (record: AgentCostRecord) => void | Promise<void> }
+    const obj = sink as CostSink
     return (record: AgentCostRecord) => obj.record(record)
   }
   return undefined

@@ -85,7 +85,7 @@ export function llmCostRecordOf(record: AgentCostRecord, createdAt: Date = new D
  * Pass `new LucidCostSink(db)` as `budget.sink` (or `new CostTracker({ sink: ... })`); `.sink` is a bound `CostSinkFn`.
  * Run `stubs/migrations/create_llm_cost_records_table.stub`.
  */
-export class LucidCostSink {
+export class LucidCostSink implements CostSink {
   readonly table: string
   private readonly connection?: string
 

@@ -4,8 +4,8 @@
 import { BaseSchema } from '@adonisjs/lucid/schema'
 
 /**
- * `llm_cost_records`: one row per model call, written by `LucidCostSink` (`adonis-ai-kit/lucid`).
- * Run with `@adonisjs/lucid` `migration:run` (`node ace migration:run`); register `@adonisjs/lucid/commands`.
+ * llm_cost_records: one row per model call, written by LucidCostSink (adonis-ai-kit/lucid).
+ * Run with @adonisjs/lucid migration:run (node ace migration:run); register @adonisjs/lucid/commands.
  */
 export default class extends BaseSchema {
   async up() {

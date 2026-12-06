@@ -15,8 +15,9 @@ import { stubsRoot, aiConfigStub, conversationsMigrationStub, llmCostRecordsMigr
  * Prompting uses `@poppinss/prompts`. `@adonisjs/lucid` is optional; the conversations migration
  * (`conversationsMigrationStub`, `create_ai_conversations_tables`) is only published when confirmed, and
  * `node ace ai:migrate` (or `@adonisjs/lucid` `migration:run`) runs it. The `llm_cost_records` migration
- * (`llmCostRecordsMigrationStub`, `create_llm_cost_records_table`, for `LucidCostSink`) is available in
- * `stubs/migrations/`. `@adonisjs/queue` `commands` / `@adonisjs/lucid` `commands` remain app-owned.
+ * (`llmCostRecordsMigrationStub`, `create_llm_cost_records_table`, for `LucidCostSink`) is scaffolded too, then
+ * `@adonisjs/lucid` `migration:run` is invoked when available. `@adonisjs/queue` `commands` /
+ * `@adonisjs/lucid` `commands` remain app-owned.
  */
 export async function configure(command: Configure): Promise<void> {
   const codemods = await command.createCodemods()
@@ -48,13 +49,41 @@ export async function configure(command: Configure): Promise<void> {
     default: false,
   })
   if (publishMigration) {
+    // Conversations migration.
     const result = await codemods.makeUsingStub(stubsRoot, conversationsMigrationStub, {})
     if (result.status !== 'skipped') {
       command.logger.info('Published conversations migration. Run `node ace ai:migrate` or `node ace migration:run`.')
     }
-    // `llm_cost_records` migration for `LucidCostSink`; published separately via `llmCostRecordsMigrationStub`.
-    command.logger.info(
-      `Optional LucidCostSink migration available: ${llmCostRecordsMigrationStub} (\`node ace migration:run\`).`
-    )
+    // `llm_cost_records` migration for `LucidCostSink`; scaffold via `llmCostRecordsMigrationStub`.
+    const cost = await codemods.makeUsingStub(stubsRoot, llmCostRecordsMigrationStub, {})
+    if (cost.status !== 'skipped') {
+      command.logger.info('Published `llm_cost_records` migration (`LucidCostSink`). Run `node ace migration:run`.')
+    }
+    // Invoke/advise AdonisJS `@adonisjs/lucid` `migration:run`. No own migration runner.
+    await runLucidMigrationRun(command)
   }
+}
+
+/** AdonisJS `@adonisjs/lucid` `migration:run`. */
+export const LUCID_MIGRATION_RUN_COMMAND = 'migration:run'
+
+/**
+ * Invoke `@adonisjs/lucid` `migration:run` if registered; otherwise advise `node ace migration:run`.
+ * `@adonisjs/lucid` optional; never implements its own migration runner; never throws.
+ */
+async function runLucidMigrationRun(command: Configure): Promise<void> {
+  const kernel = (command as { kernel?: { hasCommand?: (n: string) => boolean; exec?: (n: string, args?: unknown[]) => unknown } }).kernel
+  try {
+    if (typeof kernel?.hasCommand === 'function' && !kernel.hasCommand(LUCID_MIGRATION_RUN_COMMAND)) {
+      command.logger.info(`Run AdonisJS Lucid migrations: \`node ace ${LUCID_MIGRATION_RUN_COMMAND}\`. Register \`@adonisjs/lucid/commands\`.`)
+      return
+    }
+    if (typeof kernel?.exec === 'function') {
+      await kernel.exec(LUCID_MIGRATION_RUN_COMMAND, [])
+      return
+    }
+  } catch {
+    // optional @adonisjs/lucid / migration not runnable here; fall through to advice
+  }
+  command.logger.info(`Run AdonisJS Lucid migrations: \`node ace ${LUCID_MIGRATION_RUN_COMMAND}\`. Register \`@adonisjs/lucid/commands\`.`)
 }

@@ -1,4 +1,5 @@
 import type { Database } from '@adonisjs/lucid/database'
+import type { ConversationsConfig } from '../types.js'
 import { aiContainer, containerHasBinding, containerMake, containerResolving, type ContainerKey } from '../adonis/index.js'
 import { AiException } from '../errors.js'
 
@@ -156,13 +157,7 @@ export function lucidUsingVineJS(app: unknown): boolean {
 }
 
 /** Shape read by {@link wireLucidConversations}. */
-export interface LucidConversationsShape {
-  store?: unknown
-  durable?: boolean
-  connection?: string
-  conversationsTable?: string
-  messagesTable?: string
-}
+export type LucidConversationsShape = ConversationsConfig
 
 /**
  * Auto-wire `AiConfig.conversations` when `@adonisjs/lucid` is present. Returns a shallow copy; input not mutated.
@@ -174,7 +169,7 @@ export interface LucidConversationsShape {
  *   `LucidConversationStore`; otherwise keeps `MemoryConversationStore`.
  * - otherwise: `MemoryConversationStore` default; `'memory'` explicit.
  */
-export async function wireLucidConversations<C extends { conversations?: LucidConversationsShape }>(
+export async function wireLucidConversations<C extends { conversations?: ConversationsConfig }>(
   app: unknown,
   config: C
 ): Promise<C> {

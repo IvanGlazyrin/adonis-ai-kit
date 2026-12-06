@@ -4,7 +4,7 @@ import { ApprovalRun, approvalStateOf, asJson, pendingViews } from '../approvals
 import type { ApprovalDecision, PendingApproval, StoredApproval } from '../approvals/types.js'
 import { AiException } from '../errors.js'
 import type { Logger } from '../logger.js'
-import type { GenerateTextOptions, GenerateTextResult } from '../types.js'
+import type { ConversationsConfig, GenerateTextOptions, GenerateTextResult } from '../types.js'
 import { ConversationCorruptError, ConversationNotFoundError } from './errors.js'
 import { MemoryConversationStore } from './memory_store.js'
 import type {
@@ -57,13 +57,9 @@ export interface ConversationTurn {
  * `'lucid'` must have been wired to a `LucidConversationStore` (e.g. by `AiProvider`); otherwise a config error.
  * An explicit `ConversationStore` is returned as-is. Default: `MemoryConversationStore`.
  */
-export function conversationStoreOf(
-  conversations:
-    | { store?: ConversationStore | 'memory' | 'lucid'; durable?: boolean; connection?: string; conversationsTable?: string; messagesTable?: string }
-    | undefined
-): ConversationStore {
+export function conversationStoreOf(conversations: ConversationsConfig | undefined): ConversationStore {
   const store = conversations?.store
-  if (store === undefined || store === null || store === 'memory') return new MemoryConversationStore()
+  if (store === undefined || store === 'memory') return new MemoryConversationStore()
   if (store === 'lucid') {
     throw new AiException(
       "conversations.store 'lucid' must be wired to a LucidConversationStore (resolve 'lucid.db'); use lucidConversationStore(app, ...) or the AdonisJS provider",

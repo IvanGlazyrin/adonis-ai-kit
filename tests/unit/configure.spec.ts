@@ -159,9 +159,12 @@ test.group('configure', (group) => {
     await runConfigure(root, true)
     assert.isTrue(existsSync(migrationsDir))
     const files = readdirSync(migrationsDir)
-    assert.lengthOf(files, 1)
-    assert.match(files[0], /_create_ai_conversations_tables\.ts$/)
-    const migration = readFileSync(join(migrationsDir, files[0]), 'utf-8')
+    // conversations migration + `llm_cost_records` migration (`llmCostRecordsMigrationStub`); not only a note
+    assert.lengthOf(files, 2)
+    const conversationsFile = files.find((f) => /_create_ai_conversations_tables\.ts$/.test(f))!
+    assert.isDefined(conversationsFile)
+    assert.isDefined(files.find((f) => /_create_llm_cost_records_table\.ts$/.test(f)))
+    const migration = readFileSync(join(migrationsDir, conversationsFile), 'utf-8')
     assert.include(migration, 'ai_conversations')
     assert.include(migration, 'ai_conversation_messages')
   })

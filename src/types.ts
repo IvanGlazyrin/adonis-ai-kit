@@ -11,7 +11,7 @@ import type {
   ToolCallRepairFunction,
   ToolSet,
 } from 'ai'
-import type { CostSink, ModelPricing } from './budget/types.js'
+import type { CostSink, CostSinkFn, ModelPricing } from './budget/types.js'
 import type { ActionGuard, ToolPermission } from './guard/types.js'
 import type { ConfirmationService } from './guard/confirmation.js'
 import type { AcpPermissionPolicy, AcpProviderConfig } from './acp/types.js'
@@ -141,12 +141,12 @@ export interface BudgetConfig {
    */
   enforce?: boolean
   /**
-   * Called for every cost record, e.g. to persist it to a database. A `CostSink`: `(record) => ...` or
+   * Called for every cost record, e.g. to persist it to a database. A `CostSinkFn` `(record) => ...` or a `CostSink`
    * `{ record(record) {...} }` (e.g. `LucidCostSink` writing `llm_cost_records`). It may be async, but it is
    * never awaited; a thrown error or a rejection is logged (`CostSinkError`) and never fails the call; no sink
    * failure breaks `AiManager`. Read only when the manager creates its own `CostTracker`.
    */
-  sink?: CostSink
+  sink?: CostSink | CostSinkFn
   /**
    * Maximum number of cost records kept in memory (oldest evicted first); `0` keeps aggregates only.
    * Default: 10_000. Read only when the manager creates its own `CostTracker`.
