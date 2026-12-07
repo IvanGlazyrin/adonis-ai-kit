@@ -105,6 +105,7 @@ export default defineConfig({
           { text: 'Cost tracking & budget', link: '/guide/budget' },
           { text: 'Events & Observability', link: '/guide/observability' },
           { text: 'Events', link: '/guide/events' },
+          { text: 'Realtime Transmit', link: '/guide/transmit' },
           { text: 'Live Catalog (models.dev)', link: '/guide/catalog' },
         ],
       },

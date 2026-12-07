@@ -1,0 +1,28 @@
+{{{
+  exports({ to: app.startPath('transmit_routes.ts') })
+}}}
+/*
+ * Transmit routes snippet for app-owned `start/routes`.
+ *
+ * Register routes in `start/routes`, not inside `start/transmit`:
+ *
+ *   import app from '@adonisjs/core/services/app'
+ *   if (app.getMode() !== 'warmup' && app.getEnvironment() === 'web') { ... }
+ *
+ * `app.startPath`, `app.getMode`, `app.getEnvironment`, `app.startPath('routes.ts')`,
+ * `start/transmit`, `start/routes`. Only `@adonisjs/transmit/services/main` is imported.
+ */
+import transmit from '@adonisjs/transmit/services/main'
+
+// `@adonisjs/transmit` `TransmitAdonisAdapter.registerRoutes` registers:
+//   GET  __transmit/events
+//   POST __transmit/subscribe
+//   POST __transmit/unsubscribe
+// `routeHandlerModifier` receives one `Route`; it is not a router.
+transmit.registerRoutes((route) => {
+  // route.middleware(...)
+  void route
+})
+
+// Broadcast anywhere in app-owned `start/routes` handlers:
+// transmit.broadcast('ai', { type: '...' })

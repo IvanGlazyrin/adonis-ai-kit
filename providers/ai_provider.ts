@@ -2,7 +2,25 @@ import { type ApplicationService } from '@adonisjs/core/types'
 import type { AiConfig } from '../src/types.js'
 import type { AiManager } from '../src/ai_manager.js'
 import type { AiEvent } from '../src/events/types.js'
+import type { AiObserver } from '../src/events/types.js'
+import type { AiTransmitChannelFor, AiTransmitRouteHandlerModifier } from '../src/events/adonis_transmit.js'
 import { isWarmup, inTest, terminating, configGet } from '../src/adonis/index.js'
+
+/** Optional `@adonisjs/transmit` wiring for `AiProvider`. Disabled by default. */
+export interface AiTransmitProviderOptions {
+  /** Which channel an event goes to. `null` / `undefined` / `''` skips a given event. Default `'ai'`. */
+  channelFor?: AiTransmitChannelFor
+  /** Register `@adonisjs/transmit` `__transmit/*` routes in `start()`. Default `false`; app-owned `start/routes`. */
+  registerRoutes?: boolean
+  /** Optional `Route` modifier passed to `transmit.registerRoutes(routeHandlerModifier)`. */
+  routeHandlerModifier?: AiTransmitRouteHandlerModifier
+}
+
+/** `AiProvider` construction options. Constructor `transmit` overrides `app.config.get('ai.transmit')`. */
+export interface AiProviderOptions {
+  /** Forward `ai:*` events to `@adonisjs/transmit` (optional peer; lazy; no-op when missing; skipped in `warmup`). */
+  transmit?: boolean | AiTransmitProviderOptions
+}
 
 /** The event of one `type`, as the AdonisJS emitter sends it under `ai:<type>`. */
 type AiEventOf<T extends AiEvent['type']> = Extract<AiEvent, { type: T }>
@@ -57,12 +75,16 @@ export default class AiProvider {
   private terminatingRegistered = false
   private shutdownCalled = false
 
-  constructor(protected app: ApplicationService) {}
+  constructor(
+    protected app: ApplicationService,
+    protected options: AiProviderOptions = {}
+  ) {}
 
   register() {
     this.app.container.singleton('ai', async () => {
       const { AiManager } = await import('../src/ai_manager.js')
       const { emitterObserver } = await import('../src/events/emitter_observer.js')
+      const { adonisTransmitObserver, composeAiObservers } = await import('../src/events/adonis_transmit.js')
       // `app.config` (no `app.env`); supports `configProvider` (`defineAiConfigProvider`); `configGet` wrapper.
       const rawConfig = await resolveAiConfig(this.app)
       // Auto-wire a durable `LucidConversationStore` when `@adonisjs/lucid` is present and
@@ -71,9 +93,23 @@ export default class AiProvider {
       const config = await wireLucidConversations(this.app, rawConfig)
       const logger = await this.app.container.make('logger')
       const emitter = await this.app.container.make('emitter')
+
+      // Root `ai:*` emitter events stay intact; `@adonisjs/transmit` is additive, lazy, optional, and no-op in warmup.
+      const observers: AiObserver[] = [emitterObserver(emitter as unknown as { emit(name: string, payload: unknown): unknown })]
+      const transmitOption = this.transmitOption()
+      if (transmitOption && !isWarmup(this.app)) {
+        const transmitSettings = typeof transmitOption === 'object' ? transmitOption : undefined
+        observers.push(
+          await adonisTransmitObserver(
+            this.app as unknown as { container?: { make?(key: string): Promise<unknown> | unknown } },
+            transmitSettings?.channelFor
+          )
+        )
+      }
+
       this.manager = new AiManager(config, {
         logger,
-        observer: emitterObserver(emitter as unknown as { emit(name: string, payload: unknown): unknown }),
+        observer: composeAiObservers(observers),
       })
       return this.manager
     })
@@ -110,6 +146,26 @@ export default class AiProvider {
 
     // Optional `@adonisjs/queue` (`RegisterAiJobs` is itself a no-op when it is not installed); skip `warmup`.
     await this.registerAiJobs(app)
+
+    // Optional `@adonisjs/transmit`; **not** auto-registered unless `transmit.registerRoutes === true`.
+    // Apps normally call `registerAiTransmitRoutes(app)` / `transmit.registerRoutes()` from app-owned `start/routes`.
+    const transmitOption = this.transmitOption()
+    if (typeof transmitOption === 'object' && transmitOption.registerRoutes === true) {
+      const { registerAiTransmitRoutes } = await import('../src/events/adonis_transmit.js')
+      await registerAiTransmitRoutes(
+        app as unknown as { container?: { make?(key: string): Promise<unknown> | unknown }; getMode?: () => string },
+        transmitOption.routeHandlerModifier
+      )
+    }
+  }
+
+  /** `AiProviderOptions.transmit`, falling back to `app.config.get('ai.transmit')`. */
+  transmitOption(): AiProviderOptions['transmit'] {
+    if (this.options.transmit !== undefined) return this.options.transmit
+    const direct = configGet<AiProviderOptions['transmit']>(this.app, 'ai.transmit')
+    if (direct !== undefined) return direct
+    const ai = configGet<{ transmit?: AiProviderOptions['transmit'] }>(this.app, 'ai')
+    return ai?.transmit
   }
 
   /** Register kit queue jobs with `@adonisjs/queue` `Locator` when available. Additive; no app queue provider. */

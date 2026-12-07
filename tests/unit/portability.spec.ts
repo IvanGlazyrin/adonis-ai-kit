@@ -10,6 +10,7 @@ const ADONIS_ALLOWED = [
   'response_macro.ts',
   `lucid${sep}`,
   `adonis${sep}`,
+  `events${sep}adonis_transmit.ts`,
   `queue${sep}`,
 ]
 

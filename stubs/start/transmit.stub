@@ -1,0 +1,30 @@
+{{{
+  exports({ to: app.startPath('transmit.ts') })
+}}}
+/*
+|--------------------------------------------------------------------------
+| Transmit (`@adonisjs/transmit`; `start/transmit`)
+|--------------------------------------------------------------------------
+|
+| Optional realtime. Install `@adonisjs/transmit`, register
+| `@adonisjs/transmit/transmit_provider`, render config, and add this file to
+| app `start/transmit` preloads. Register `__transmit/*` routes in app-owned
+| `start/routes`, usually with `transmit.registerRoutes(...)`, not here.
+|
+| Content anchors: `@adonisjs/transmit/services/main`, `transmit.registerRoutes`,
+| `transmit.broadcast`, `app.startPath`, `app.getMode`, `app.getEnvironment`,
+| `start/transmit`, `start/routes`. Only `@adonisjs/transmit/services/main` is imported.
+|
+| `app.startPath` points at app `start/transmit`; `app.getMode()==='warmup'`
+| skips resources; `app.getEnvironment()==='web'` is an app registration guard.
+*/
+import transmit from '@adonisjs/transmit/services/main'
+
+// Private-channel authorization (app-owned):
+// transmit.authorize('ai/users/:id', (ctx, params) => ctx.auth.user?.id === +params.id)
+
+// Broadcast AI lifecycle events without replacing `response.streamAI`.
+// transmit.broadcast('ai', { type: 'call:completed' })
+
+// Routes are registered in `start/routes`, for example:
+// transmit.registerRoutes((route) => { /* route.middleware(...) */ })

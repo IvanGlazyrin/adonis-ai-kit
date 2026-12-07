@@ -34,5 +34,11 @@ export const schedulerStub = 'start/scheduler.stub'
 /** `@adonisjs/queue` `queue_jobs` + `queue_schedules` migration stub (`KnexQueueSchemaService`, `BaseSchema`). */
 export const queueJobsSchedulesMigrationStub = 'migrations/queue_jobs_schedules.stub'
 
+/** `@adonisjs/transmit` `start/transmit` stub; app adds it to `start/transmit` preloads. */
+export const stubsStartTransmit = 'start/transmit.stub'
+
+/** `@adonisjs/transmit` `start/routes` `transmit.registerRoutes` snippet stub. */
+export const makeTransmitRoutesStub = 'make/transmit_routes.stub'
+
 /** `make:ai-job` scaffold stub is `aiJobStub`; `commands/make_ai_job` remains registered; alias retained. */
 export const makeAiJobStub = aiJobStub
