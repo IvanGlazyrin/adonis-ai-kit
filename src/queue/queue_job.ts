@@ -12,7 +12,7 @@ export interface QueueJobOptions {
   queue?: string
   /** Adapter name or factory. */
   adapter?: unknown
-  /** Maximum retry attempts before permanent failure. */
+  /** Retries after the first failed execution; `N` permits `1 + N` total attempts, for any error `execute()` throws. */
   maxRetries?: number
   /** Job priority; lower numbers run first. */
   priority?: number

@@ -1,4 +1,5 @@
 import { inTest, usingVineJS, aiContainer, containerMake, containerResolving } from '../adonis/index.js'
+import { createQueueFakeAdapter } from '../queue/fake.js'
 import { resetAi } from './reset.js'
 
 /**
@@ -16,8 +17,6 @@ import { resetAi } from './reset.js'
 
 /** Optional `@adonisjs/lucid`. */
 const LUCID_PACKAGE = '@adonisjs/lucid'
-/** Optional `@adonisjs/queue`. */
-const QUEUE_PACKAGE = '@adonisjs/queue'
 /** Optional Japa AdonisJS plugin. */
 const JAPA_ADONISJS_PACKAGE = '@japa/plugin-adonisjs'
 /** `@adonisjs/core` test utils (always present with `@adonisjs/core`, still loaded lazily). */
@@ -182,18 +181,17 @@ export async function lucidDatabaseTestUtils(
 
 /**
  * `@adonisjs/queue` `FakeAdapter`. Lazily imports optional `@adonisjs/queue`; no-op (`undefined`) when the package is
- * missing or `FakeAdapter` is unavailable; never throws.
+ * missing or no fake adapter is available; never throws.
+ *
+ * Delegates to `adonis-ai-kit/queue` `createQueueFakeAdapter`. Verified `@adonisjs/queue@0.7` does **not** re-export
+ * `FakeAdapter` at package root. Constructors/factories come from `@boringnode/queue/drivers/fake_adapter`
+ * (`FakeAdapter`, `fake`); `QueueManager.fake()` returns `FakeAdapter`. `@adonisjs/queue` `FakeAdapter` docs refer to
+ * this verified driver + `QueueManager.fake`, not a package-root constructor. `app` is accepted for API compatibility.
  */
 export async function queueFakeAdapter(app: unknown): Promise<QueueFakeAdapter | undefined> {
   void app
   try {
-    const moduleName = QUEUE_PACKAGE
-    const mod = (await import(moduleName)) as Record<string, unknown> & { default?: Record<string, unknown> }
-    const FakeAdapter = (mod.FakeAdapter ?? mod.default?.FakeAdapter) as
-      | (new () => QueueFakeAdapter)
-      | undefined
-    if (typeof FakeAdapter !== 'function') return undefined
-    return new FakeAdapter()
+    return (await createQueueFakeAdapter()) as unknown as QueueFakeAdapter
   } catch {
     return undefined
   }

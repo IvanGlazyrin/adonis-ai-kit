@@ -4,7 +4,11 @@ import type { ConversationStore } from '../../../src/conversations/types.js'
 import { ConversationConflictError } from '../../../src/conversations/errors.js'
 import type { ResumeCallOptions } from '../../../src/conversations/conversations.js'
 import type { AiConfig, GenerateTextResult } from '../../../src/index.js'
-import { ResumeApprovalsJob, type ResumeApprovalsJobPayload } from '../../../src/queue/index.js'
+import {
+  ResumeApprovalsJob,
+  type QueueSafeResumeCallOptions,
+  type ResumeApprovalsJobPayload,
+} from '../../../src/queue/index.js'
 
 const result = { ok: true } as unknown as GenerateTextResult
 
@@ -62,6 +66,63 @@ function hydratedJob(app: unknown, payload: ResumeApprovalsJobPayload): ResumeAp
 }
 
 test.group('ResumeApprovalsJob', () => {
+  test('`QueueSafeResumeCallOptions` is JSON-serializable `ResumeCallOptions` subset; non-serializable fields excluded', async ({ assert }) => {
+    const safe: QueueSafeResumeCallOptions = {
+      provider: 'openai',
+      model: 'm',
+      models: [{ providerID: 'openai', modelID: 'm' }],
+      system: 's',
+      metadata: { json: true },
+      temperature: 0.1,
+      maxOutputTokens: 100,
+      maxSteps: 2,
+      agentName: 'a',
+      providerOptions: { openai: { reasoningEffort: 'low' } },
+      activeTools: ['x'],
+      toolPermissions: { x: 'allow' },
+      promptCache: { instructions: '5m' },
+      jsonRecovery: true,
+    }
+
+    // Type-level rejects + runtime filters any accidental non-JSON `ResumeCallOptions`.
+    const withNonQueueFields = {
+      ...safe,
+      onEvent() {},
+      onStepFinish() {},
+      prepareStep() {},
+      repairToolCall() {},
+      schema: { parse() {} },
+      tools: { x: { execute() {} } },
+      abortSignal: new AbortController().signal,
+      stopWhen() {},
+      budget: {},
+      toolGuard: {},
+      conversation: { id: 'x', owner: 'o' },
+      prompt: 'x',
+      messages: [],
+      approvals: 'resumable',
+    } as QueueSafeResumeCallOptions
+    const { app, calls } = makeAi()
+
+    await hydratedJob(app, { id: 'c', owner: 'o', decisions: [], callOptions: withNonQueueFields }).execute()
+
+    const received = calls.resolveApprovals[0][3] as Record<string, unknown>
+    assert.deepEqual(received.provider, 'openai')
+    assert.equal(received.provider, 'openai')
+    for (const key of ['onEvent', 'onStepFinish', 'prepareStep', 'repairToolCall', 'schema', 'tools', 'abortSignal', 'stopWhen', 'budget', 'toolGuard', 'conversation', 'prompt', 'messages', 'approvals']) {
+      assert.notProperty(received, key, key)
+    }
+
+    // @ts-expect-error `ResumeCallOptions.onEvent` is not queue-serializable.
+    safe.onEvent = () => {}
+    // @ts-expect-error `ResumeCallOptions.schema` is not queue-serializable.
+    safe.schema = {}
+    // @ts-expect-error `ResumeCallOptions.tools` is not queue-serializable.
+    safe.tools = {}
+    // @ts-expect-error `ResumeCallOptions.abortSignal` is not queue-serializable.
+    safe.abortSignal = new AbortController().signal
+  })
+
   test('payload id / conversationId, owner, ApprovalDecision[], ResumeCallOptions; calls Conversations.resolveApprovals', async ({ assert }) => {
     const { app, calls } = makeAi()
     const decisions: ApprovalDecision[] = [

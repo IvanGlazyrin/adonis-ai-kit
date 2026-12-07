@@ -17,7 +17,7 @@ export interface QueueFakeJobRecord {
   [key: string]: unknown
 }
 
-/** `@adonisjs/queue` `FakeAdapter` (`@boringnode/queue` `FakeAdapter` re-exported shape). */
+/** `@adonisjs/queue` `FakeAdapter`; verified `@boringnode/queue` `FakeAdapter` shape (not a package-root re-export in v0.7). */
 export interface QueueFakeAdapter {
   getPushedJobs(): QueueFakeJobRecord[]
   getPushedJobsOn(queue: string): QueueFakeJobRecord[]
@@ -36,7 +36,11 @@ export interface QueueFakeAdapter {
 /** `FakeAdapter` shape returned by `createQueueFakeAdapter`. */
 export type QueueFakeAdapterType = QueueFakeAdapter
 
-/** Construct `@adonisjs/queue` `FakeAdapter`. Lazily imports the optional peer; throws clearly when it is missing. */
+/**
+ * Construct `@adonisjs/queue` `FakeAdapter`. Lazily imports optional `@adonisjs/queue`; throws clearly when missing.
+ * Verified v0.7 construction/factory: `@boringnode/queue/drivers/fake_adapter` `FakeAdapter`, `fake`; `QueueManager.fake`.
+ * `@adonisjs/queue` itself does not re-export `FakeAdapter` at package root in installed `@adonisjs/queue@0.7`.
+ */
 export async function createQueueFakeAdapter(): Promise<QueueFakeAdapter> {
   const mod = await importQueueModule()
   if (!mod) throw queueUnavailable('createQueueFakeAdapter')
@@ -95,11 +99,25 @@ export async function withQueueFake<T>(fn: WithQueueFakeFn<T>, queueManager?: Qu
     throw queueUnavailable('withQueueFake')
   }
 
-  const fakeAdapter = manager.fake() as QueueFakeAdapter
+  let hasPrimaryError = false
   try {
+    const fakeAdapter = (await manager.fake()) as QueueFakeAdapter
     return await fn(fakeAdapter)
+  } catch (err) {
+    hasPrimaryError = true
+    throw err
   } finally {
-    manager.restore()
+    // `@adonisjs/queue` `QueueManager.restore()` is safe/no-op when `fake()` did not replace adapters.
+    // `fake()` itself is inside `try`, and `finally` runs on `fake` or `fn` rejection; `fn` errors are not swallowed.
+    if (hasPrimaryError) {
+      try {
+        await manager.restore()
+      } catch {
+        // Preserve the original `fake()` / `fn` error; do not let restoration replace it.
+      }
+    } else {
+      await manager.restore()
+    }
   }
 }
 

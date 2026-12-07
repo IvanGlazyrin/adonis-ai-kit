@@ -14,7 +14,11 @@ export { RunAgentJob, classifyAgentJobError, shouldRetryAgentJob, runAgentJobWit
 export type { RunAgentJobPayload } from './run_agent_job.js'
 
 export { ResumeApprovalsJob, resumeApprovalsWithAi, ConversationConflictError } from './resume_approvals_job.js'
-export type { ResumeApprovalsJobPayload, ResumeApprovalsCallOptions } from './resume_approvals_job.js'
+export type {
+  ResumeApprovalsJobPayload,
+  ResumeApprovalsCallOptions,
+  QueueSafeResumeCallOptions,
+} from './resume_approvals_job.js'
 
 export { RegisterAiJobs, RUN_AGENT_JOB_NAME, RESUME_APPROVALS_JOB_NAME, QUEUE_PACKAGE } from './register.js'
 export type { RegisterAiJobsOptions, RegisterAiJobsApp } from './register.js'

@@ -59,6 +59,129 @@ test.group('@adonisjs/queue FakeAdapter', () => {
     }
   })
 
+  test('Task4 `queueFakeAdapter` delegates to `createQueueFakeAdapter`; verified @adonisjs/queue FakeAdapter location', async ({ assert }) => {
+    const { queueFakeAdapter } = await import('../../../src/testing/adonis.js')
+    const adapter = await queueFakeAdapter({})
+
+    assert.isDefined(adapter)
+    assert.equal(adapter!.constructor.name, 'FakeAdapter')
+    ;(adapter as unknown as { clearPushedJobs(): void }).clearPushedJobs()
+    ;(adapter as unknown as { assertNothingPushed(): void }).assertNothingPushed()
+  })
+
+  test('withQueueFake restores when fake() rejects; no work ran; original error propagates', async ({ assert }) => {
+    const fakeError = new Error('fake failed before replacement')
+    let restores = 0
+    let ran = false
+    const manager = {
+      fake(): never {
+        throw fakeError
+      },
+      restore(): void {
+        restores++
+      },
+    }
+
+    try {
+      await withQueueFake(async () => {
+        ran = true
+      }, manager)
+      assert.fail('expected fake error')
+    } catch (err) {
+      assert.strictEqual(err, fakeError)
+    }
+    assert.isFalse(ran)
+    assert.equal(restores, 1)
+  })
+
+  test('withQueueFake restores when `fake()` returns a rejected promise; original error propagates', async ({ assert }) => {
+    const fakeError = new Error('async fake failed before replacement')
+    let restores = 0
+    let ran = false
+    const manager = {
+      async fake(): Promise<never> {
+        throw fakeError
+      },
+      restore(): void {
+        restores++
+      },
+    }
+
+    try {
+      await withQueueFake(async () => { ran = true }, manager)
+      assert.fail('expected async fake error')
+    } catch (err) {
+      assert.strictEqual(err, fakeError)
+    }
+    assert.isFalse(ran)
+    assert.equal(restores, 1)
+  })
+
+  test('withQueueFake restores when fn rejects; original fn error propagates; nothing swallowed', async ({ assert }) => {
+    const fnError = new Error('work failed')
+    let restores = 0
+    const fakeAdapter = {} as never
+    const manager = {
+      fake() {
+        return fakeAdapter
+      },
+      restore(): void {
+        restores++
+      },
+    }
+
+    try {
+      await withQueueFake(async (received) => {
+        assert.strictEqual(received, fakeAdapter)
+        throw fnError
+      }, manager)
+      assert.fail('expected fn error')
+    } catch (err) {
+      assert.strictEqual(err, fnError)
+    }
+    assert.equal(restores, 1)
+  })
+
+  test('withQueueFake does not let restore errors mask `fake()` or `fn` errors; restores original first', async ({ assert }) => {
+    const fnError = new Error('fn failed')
+    const restoreError = new Error('restore failed')
+    let restores = 0
+    const manager = {
+      fake() {
+        return {}
+      },
+      restore(): void {
+        restores++
+        throw restoreError
+      },
+    }
+
+    try {
+      await withQueueFake(async () => { throw fnError }, manager)
+      assert.fail('expected fn error')
+    } catch (err) {
+      assert.strictEqual(err, fnError)
+    }
+    assert.equal(restores, 1)
+  })
+
+  test('withQueueFake propagates restore errors when `fake()` + `fn` did not fail', async ({ assert }) => {
+    const restoreError = new Error('restore failed')
+    try {
+      await withQueueFake(async () => 'ok', { fake: () => ({}), restore: () => { throw restoreError } } as never)
+      assert.fail('expected restore error')
+    } catch (err) {
+      assert.strictEqual(err, restoreError)
+    }
+  })
+
+  test('withQueueFake restore is called after successful fn; QueueManager.restore is no-op when nothing replaced', async ({ assert }) => {
+    let restores = 0
+    const value = await withQueueFake(async () => 42, { fake: () => ({}), restore: () => { restores++ } } as never)
+    assert.equal(value, 42)
+    assert.equal(restores, 1)
+  })
+
   test('FakeAdapter scheduling records queue_schedules; ScheduleBuilder cron + every + id + timezone + run', async ({ assert }) => {
     const { QueueManager } = await import('@adonisjs/queue')
     const { fake } = await import('@boringnode/queue/drivers/fake_adapter')

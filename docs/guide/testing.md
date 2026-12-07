@@ -69,7 +69,11 @@ Japa `setup`/`teardown`. `@adonisjs/core` `services/test_utils` / `@adonisjs/cor
   (`migrate`/`truncate`/`seed`/`wrapInGlobalTransaction`). Lucid registers `testUtils.db(...)` via
   **`@adonisjs/lucid` `container.resolving('testUtils', …)`**; **`@adonisjs/lucid` `unique`/`exists`** VineJS rules and
   `app.usingVineJS` are preserved. Optional `@adonisjs/lucid` `^22.0.0`. `@adonisjs/lucid` `plugins/db`.
-- `queueFakeAdapter(app)`: `@adonisjs/queue` `FakeAdapter`. Optional `@adonisjs/queue`.
+- `queueFakeAdapter(app)`: `@adonisjs/queue` `FakeAdapter`. Optional `@adonisjs/queue`. Delegates to
+  `adonis-ai-kit/queue` `createQueueFakeAdapter`. Verified `@adonisjs/queue@0.7` does not re-export `FakeAdapter` at
+  package root; use `@boringnode/queue/drivers/fake_adapter` (`FakeAdapter`, `fake`) or `@adonisjs/queue`
+  `QueueManager.fake()`, which returns `FakeAdapter`. In installed v0.7 the constructor/factory comes from
+  `@boringnode/queue`, while `@adonisjs/queue` exposes `QueueManager.fake`.
 - Optional packages are **lazy-imported**; each helper is a **no-op when the package is missing**; `resetAi` never
   clears `container.resolving('testUtils', …)` hooks, `unique`/`exists`, `app.usingVineJS`, `app.rcFile.metaFiles`, or
   other swaps when `container.restore('ai')` is available. `@adonisjs/lucid` `DatabaseTestUtils`, `@adonisjs/queue`

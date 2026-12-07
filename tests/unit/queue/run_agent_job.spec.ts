@@ -1,5 +1,4 @@
 import { test } from '@japa/runner'
-import type { ModelMessage } from 'ai'
 import { RunAgentJob, type RunAgentJobPayload, classifyAgentJobError, shouldRetryAgentJob } from '../../../src/queue/index.js'
 import { ScopedAiManager, type RootAiManager } from '../../../src/index.js'
 import type { GenerateTextResult } from '../../../src/index.js'
@@ -59,6 +58,13 @@ function hydratedJob(app: unknown, payload: RunAgentJobPayload): RunAgentJob {
 }
 
 test.group('RunAgentJob', () => {
+  test('conversation no longer accepts non-JSON `ConversationCallOptions.prepareHistory`; `ConversationCallOptions` remains in-process', ({ assert }) => {
+    const conversation: NonNullable<RunAgentJobPayload['conversation']> = { id: 'c1', owner: 'user:1' }
+    assert.deepEqual(conversation, { id: 'c1', owner: 'user:1' })
+    // @ts-expect-error Queue JSON payload cannot carry `ConversationCallOptions.prepareHistory`; use in-process `AiManager`.
+    conversation.prepareHistory = () => []
+  })
+
   test('is a @adonisjs/queue-compatible Job named RunAgentJob with JobOptions + ScheduleBuilder + dispatch', ({ assert }) => {
     assert.equal(RunAgentJob.name, 'RunAgentJob')
     assert.isFunction(RunAgentJob.dispatch)
@@ -89,13 +95,12 @@ test.group('RunAgentJob', () => {
     }
     const { app, makeCalls } = appWithAi(ai)
 
-    const history: ModelMessage[] = [{ role: 'user', content: 'hello' }]
     const payload: RunAgentJobPayload = {
       prompt: 'Summarize this',
       agentName: 'summarizer',
       provider: 'anthropic',
       model: 'claude-x',
-      conversation: { id: 'c1', owner: 'user:42', prepareHistory: () => history },
+      conversation: { id: 'c1', owner: 'user:42' },
       approvals: 'resumable',
       maxSteps: 5,
       metadata: { requestId: 'r1', nested: { ok: true } },

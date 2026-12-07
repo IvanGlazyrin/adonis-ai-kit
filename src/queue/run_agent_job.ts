@@ -33,8 +33,12 @@ export interface RunAgentJobPayload {
   model?: string
   /** Explicit model chain; never re-overridden. Functions / in-memory-only fields cannot cross a remote queue. */
   models?: Array<ResolvedModel | string>
-  /** Continue a stored conversation. `conversation.owner` is required by `Conversations`. */
-  conversation?: ConversationCallOptions
+  /**
+   * Continue a stored conversation. `conversation.owner` is required by `Conversations`.
+   * Queue payloads are JSON-serialized; `ConversationCallOptions.prepareHistory` is intentionally not accepted here.
+   * Use in-process `AiManager.generateText` when a `prepareHistory` function is needed.
+   */
+  conversation?: Omit<ConversationCallOptions, 'prepareHistory'>
   /** `approvals: 'blocking' | 'resumable'`; `approvals.mode` config supplies the default. */
   approvals?: ApprovalMode
   /** Maximum number of model steps in a tool loop. */
@@ -70,9 +74,13 @@ export function classifyAgentJobError(error: unknown, abortSignal?: AbortSignal)
 }
 
 /**
- * Whether `@adonisjs/queue` should retry the failed attempt. `retryable` + `isRetryableError`; fatal validation,
- * config, approval, `ConversationConflictError`, aborted work and unknown errors are not marked retryable here.
- * `@adonisjs/queue` still applies its own `maxRetries` policy when `execute()` throws.
+ * Advisory error classification. `retryable` + `isRetryableError`; fatal validation, config, approval,
+ * `ConversationConflictError`, aborted work and unknown errors are not marked retryable here.
+ *
+ * Verified `@adonisjs/queue@0.7` has **no per-error retry hook**. When `JobOptions.maxRetries` is `N`, *every*
+ * error thrown by `execute()` is retried, up to `N` retries after the first failed execution (`1 + N` total attempts);
+ * fatal vs retryable classification does not filter which errors `@adonisjs/queue` retries. Nothing is silently swallowed.
+ * Use this helper only to choose app-owned retry/re-dispatch / `failed()` policy; `@adonisjs/queue` itself does not call it.
  */
 export function shouldRetryAgentJob(error: unknown, abortSignal?: AbortSignal): boolean {
   const classification = classifyAgentJobError(error, abortSignal)
@@ -168,6 +176,6 @@ async function loadAdonisApp(): Promise<unknown> {
 /** `@adonisjs/queue` re-exports `Job`; `RunAgentJob.dispatch` / `schedule` are inherited `Job` helpers. */
 export type RunAgentJobDispatcher = QueueJobDispatcher<RunAgentJobPayload>
 export type RunAgentScheduleBuilder = QueueScheduleBuilder<RunAgentJobPayload>
-export type RunAgentConversation = ConversationCallOptions
+export type RunAgentConversation = Omit<ConversationCallOptions, 'prepareHistory'>
 export type RunAgentMessage = ModelMessage
 export type RunAgentConversationStore = ConversationStore

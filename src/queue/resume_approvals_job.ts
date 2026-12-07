@@ -14,16 +14,49 @@ import { AiException } from '../errors.js'
 import type { GenerateTextResult } from '../types.js'
 import { QueueJobBase, invalidArgument, type QueueJobContext, type QueueJobOptions } from './queue_job.js'
 
-/** `Conversations.resolveApprovals` / `Conversations.resume` `ResumeCallOptions`, inlined or nested. */
-export type ResumeApprovalsCallOptions = ResumeCallOptions
+/**
+ * JSON-serializable subset of kit `ResumeCallOptions`. Functions, Zod schemas, tools, `prepareStep`, `repairToolCall`,
+ * `onEvent`, `onStepFinish`, `onFallback`, `abortSignal`, `stopWhen`, `budget`, `telemetry`, `prompt`, `messages`,
+ * `conversation`, and `approvals` cannot cross `@adonisjs/queue`. `metadata`, `providerOptions`, `models`, etc. must
+ * contain only queue-serializable values. Kit `ResumeCallOptions` itself remains available in-process.
+ */
+const QUEUE_SAFE_RESUME_CALL_OPTION_KEYS = [
+  'provider',
+  'model',
+  'models',
+  'system',
+  'temperature',
+  'maxOutputTokens',
+  'maxTokens',
+  'topP',
+  'maxSteps',
+  'maxRetries',
+  'agentName',
+  'metadata',
+  'toolPermissions',
+  'activeTools',
+  'providerOptions',
+  'promptCache',
+  'jsonRecovery',
+  'fallbackOnCredentialErrors',
+] as const satisfies readonly (keyof ResumeCallOptions)[]
+
+/** Queue-safe `ResumeCallOptions`. A serializable subset; no function-valued `ResumeCallOptions`. */
+export type QueueSafeResumeCallOptions = Pick<ResumeCallOptions, (typeof QUEUE_SAFE_RESUME_CALL_OPTION_KEYS)[number]>
+
+const QUEUE_SAFE_RESUME_CALL_OPTION_KEY_SET = new Set<string>(QUEUE_SAFE_RESUME_CALL_OPTION_KEYS)
+
+/** `Conversations.resolveApprovals` / `Conversations.resume` `ResumeCallOptions`, inlined or nested; queue-safe. */
+export type ResumeApprovalsCallOptions = QueueSafeResumeCallOptions
 
 /**
  * Payload for resuming a paused `approvals: 'resumable'` conversation in a durable `ConversationStore`.
  *
  * `id` / `conversationId`, `owner`, `ApprovalDecision[]`, `ResumeCallOptions`, `resume`.
  * `callOptions` (or `options`) nested `ResumeCallOptions` are merged after inline fields; nested `callOptions` wins.
+ * Use `QueueSafeResumeCallOptions`, a JSON-serializable subset of kit `ResumeCallOptions`.
  */
-export type ResumeApprovalsJobPayload = ResumeCallOptions & {
+export type ResumeApprovalsJobPayload = QueueSafeResumeCallOptions & {
   /** Conversation id. `conversationId` is an alias. One of `id` / `conversationId` is required. */
   id?: string
   /** Conversation id alias. */
@@ -36,34 +69,16 @@ export type ResumeApprovalsJobPayload = ResumeCallOptions & {
   approvals?: ApprovalDecision[]
   /** Alias of `decisions`. */
   approvalDecisions?: ApprovalDecision[]
-  /** `ResumeCallOptions` forwarded to `Conversations`. Nested `callOptions` wins over inline fields. */
-  callOptions?: ResumeCallOptions
-  /** `ResumeCallOptions` alias. `callOptions` wins when both are set. */
-  options?: ResumeCallOptions
+  /** `ResumeCallOptions` forwarded to `Conversations`. Nested `callOptions` wins over inline fields. Queue-safe. */
+  callOptions?: QueueSafeResumeCallOptions
+  /** `ResumeCallOptions` alias. `callOptions` wins when both are set. Queue-safe. */
+  options?: QueueSafeResumeCallOptions
   /**
    * `true`: call `Conversations.resume` for already-decided approvals; `resume` requires no `decisions`.
    * `false` / omitted: call `Conversations.resolveApprovals` with `decisions`.
    */
   resume?: boolean
 }
-
-const RESUME_RESERVED_KEYS = new Set([
-  'id',
-  'conversationId',
-  'owner',
-  'decisions',
-  'approvals',
-  'approvalDecisions',
-  'callOptions',
-  'options',
-  'resume',
-  'prompt',
-  'messages',
-  'conversation',
-])
-
-/** `ResumeCallOptions`, not `GenerateTextOptions`: these can never leak through. */
-const RESUME_CALL_FORBIDDEN_KEYS = new Set(['prompt', 'messages', 'conversation', 'approvals'])
 
 /** `@adonisjs/queue` `Job` that resumes durable `approvals: 'resumable'` conversations after `ConversationConflictError`-safe retries. */
 class ResumeApprovalsJobImpl extends QueueJobBase {
@@ -199,11 +214,7 @@ function validateDecisions(decisions: unknown): ApprovalDecision[] {
 
 function resumeCallOptionsOf(payload: ResumeApprovalsJobPayload): ResumeCallOptions {
   const source = payload as Record<string, unknown>
-  const callOptions: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(source)) {
-    if (RESUME_RESERVED_KEYS.has(key)) continue
-    if (value !== undefined) callOptions[key] = value
-  }
+  const callOptions = cleanResumeCallOptions(source)
   const optionsAlias = cleanResumeCallOptions(isRecord(source.options) ? source.options : {})
   const callOptionsAlias = cleanResumeCallOptions(isRecord(source.callOptions) ? source.callOptions : {})
   return { ...callOptions, ...optionsAlias, ...callOptionsAlias } as ResumeCallOptions
@@ -212,7 +223,7 @@ function resumeCallOptionsOf(payload: ResumeApprovalsJobPayload): ResumeCallOpti
 function cleanResumeCallOptions(value: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [key, fieldValue] of Object.entries(value)) {
-    if (RESUME_CALL_FORBIDDEN_KEYS.has(key)) continue
+    if (!QUEUE_SAFE_RESUME_CALL_OPTION_KEY_SET.has(key)) continue
     if (fieldValue !== undefined) out[key] = fieldValue
   }
   return out

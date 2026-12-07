@@ -91,15 +91,28 @@ checked. `approvals: 'resumable'` needs `approvals.mode` or per-call `approvals:
 `approvals.allowVolatileStore` only for tests/dev. Provider credentials and `models[].apiKey` are secret-masked; nothing
 here prints them.
 
-Retry classification reuses kit `classifyError` / `isRetryableError`; queue `JobOptions.maxRetries` controls attempts in
-`@adonisjs/queue` when `execute()` throws.
+### Retry policy (verified `@adonisjs/queue@0.7`)
+
+**`@adonisjs/queue` retries every error thrown by `execute()`, not only retryable ones.** With `JobOptions.maxRetries`
+set to `N`, a failed execution can be retried `N` times; total attempts are `1 + N`, whether the error was a rate limit,
+invalid request, `ConversationConflictError`, configuration error, or anything else. `@adonisjs/queue` v0.7 has no
+per-error retry hook, no permanent-failure wrapper contract for filtering, and `failed(error)` runs after retries are
+exhausted. This kit does **not** silently swallow errors or implement a retry wrapper around `execute()`.
+
+`classifyAgentJobError` / `shouldRetryAgentJob` reuse kit `classifyError` / `isRetryableError`; they are **advisory**
+for app-owned retry, re-dispatch, `failed()`, or alerting policy. `shouldRetryAgentJob(error)` does not control
+`@adonisjs/queue` retrying. If fatal errors must not retry, leave `maxRetries` unset/`0`, or re-dispatch only selected
+`shouldRetryAgentJob(error)` failures yourself; do not swallow other errors. `ConversationConflictError`, fatal validation,
+config, approval, aborted, unknown; retryable `rate_limit`, `overloaded`, `timeout`, `server_error`, `network_error`, etc.
+Provider/model precedence, `approvals`, `ConversationConflictError`, `ConversationStore`, `ConversationConflictError`,
+secret masking unchanged.
 
 ```ts
 import { classifyAgentJobError, shouldRetryAgentJob } from 'adonis-ai-kit/queue'
 
 const classification = classifyAgentJobError(error)
 if (shouldRetryAgentJob(error)) {
-  // retryable rate_limit / overloaded / timeout / server_error / network_error / ...
+  // App-owned retry/re-dispatch only if you accept queue retries anyway; not a @adonisjs/queue filter.
 }
 ```
 
@@ -152,6 +165,26 @@ compare-and-set `expectedVersion`, `ConversationNotFoundError`, owner-scoping, `
   `conversationStoreContract` store); `approvals.allowVolatileStore` permits in-memory **only** for tests/dev;
 - conversation `id`, `owner`, existing conversation; `approvals.ttlMs` expiry; `ConversationConflictError` on concurrent
   compare-and-set losers.
+
+## Fake adapter tests
+
+```ts
+import { createQueueFakeAdapter, withQueueFake } from 'adonis-ai-kit/queue'
+
+const adapter = await createQueueFakeAdapter() // `@adonisjs/queue` `FakeAdapter`; no package-root constructor in v0.7
+
+await withQueueFake(async (queueFake) => {
+  await RunAgentJob.dispatch(payload).run()
+  queueFake.assertPushed('RunAgentJob')
+  // `findPushed`, `getPushedJobs`, `clearPushedJobs`, `assertNotPushed`, `assertPushedCount`, `assertNothingPushed`
+})
+```
+
+Construction in verified `@adonisjs/queue@0.7` uses `@boringnode/queue/drivers/fake_adapter` `FakeAdapter`, `fake`, or
+`@adonisjs/queue` `QueueManager.fake`; `@adonisjs/queue` itself does not re-export `FakeAdapter` at package root.
+`@adonisjs/queue` `fake`, `FakeAdapter`, `QueueManager.fake`, `QueueManager.restore`. `withQueueFake` calls `fake()`
+and `restore()` in `try/finally`, restores when `fake()` or `fn` rejects, preserves `fn` errors, and needs an initialized
+app-owned `QueueManager`. No scheduler-run command.
 
 ## Scheduler stubs
 
