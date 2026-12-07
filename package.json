@@ -97,6 +97,10 @@
       "types": "./dist/src/lucid/index.d.ts",
       "import": "./dist/src/lucid/index.js"
     },
+    "./queue": {
+      "types": "./dist/src/queue/index.d.ts",
+      "import": "./dist/src/queue/index.js"
+    },
     "./adonis": {
       "types": "./dist/src/adonis/index.d.ts",
       "import": "./dist/src/adonis/index.js"
@@ -133,7 +137,7 @@
     "@adonisjs/core": "^7.0.0",
     "@adonisjs/env": "^7.0.0",
     "@adonisjs/lucid": "^22.0.0",
-    "@adonisjs/queue": "*",
+    "@adonisjs/queue": "^0.7.0",
     "@japa/plugin-adonisjs": "*",
     "@ai-sdk/amazon-bedrock": "*",
     "@ai-sdk/anthropic": "^1.0.0 || ^2.0.0 || ^3.0.0 || ^4.0.0",
@@ -167,6 +171,7 @@
     "@adonisjs/core": "^7.4.0",
     "@adonisjs/eslint-config": "^3.1.0",
     "@adonisjs/lucid": "^22.4.2",
+    "@adonisjs/queue": "^0.7.0",
     "@ai-sdk/anthropic": "^4.0.0",
     "@ai-sdk/mcp": "^2.0.87",
     "@ai-sdk/openai": "^4.0.0",

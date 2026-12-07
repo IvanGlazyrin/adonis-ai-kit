@@ -1,0 +1,56 @@
+{{{
+  exports({ to: app.startPath('scheduler.ts') })
+}}}
+/*
+|--------------------------------------------------------------------------
+| Scheduler  (@adonisjs/queue `Job.schedule` / `ScheduleBuilder`; `start/scheduler`)
+|--------------------------------------------------------------------------
+|
+| Kit AI scheduled jobs. Requires optional `@adonisjs/queue` + app-owned queue provider.
+| `@adonisjs/queue` scheduler commands: `queue:scheduler:list`, `queue-scheduler-list`,
+| `queue:scheduler:clear`, `queue-scheduler-clear`, `queue:scheduler:remove`, `queue-scheduler-remove`.
+| There is no separate scheduler-run command. Run `node ace queue:work`; it runs scheduler + worker.
+|
+| App registration guard (web + not warmup):
+|
+|   import app from '@adonisjs/core/services/app'
+|   if (app.getMode() === 'warmup') { /* skip */ }
+|   else if (app.getEnvironment() === 'web') { await import(app.startPath('scheduler.js')) }
+|
+| `app.getMode() === 'warmup'` skip; `app.getEnvironment() === 'web'` guard in app.
+| `RunAgentJob.schedule(...).cron(...).run()`; `RunAgentJob.schedule(...).every(...).run()`.
+| Generic `@adonisjs/queue` `Job.schedule(...).cron(...).run()` has type `ScheduleBuilder`.
+*/
+import app from '@adonisjs/core/services/app'
+import type { Job, ScheduleBuilder } from '@adonisjs/queue'
+import { RunAgentJob, type RunAgentJobPayload } from 'adonis-ai-kit/queue'
+
+// `Job.schedule` + `ScheduleBuilder` are `@adonisjs/queue`; `RunAgentJob.schedule` is `Job.schedule` for `RunAgentJob`.
+void (null as unknown as typeof Job | null)
+void (null as unknown as ScheduleBuilder | null)
+
+if (app.getMode() === 'warmup') {
+  // Warmup inspects the app without opening resources or scheduling jobs.
+} else if (app.getEnvironment() === 'web') {
+  // Harmless guard inside the stub; apps may instead guard `import(app.startPath('scheduler.ts'))` at registration.
+}
+
+if (app.getMode() !== 'warmup' && app.getEnvironment() === 'web') {
+  const payload: RunAgentJobPayload = {
+    prompt: 'Write a concise daily digest',
+    agentName: 'scheduled-agent',
+    // Do not insert provider/model/models unless explicitly overriding; kit `ScopedAiManager.withDefaults` wins otherwise.
+  }
+
+  // Cron schedule. `.id(...)`, `.timezone(...)`, `.from(...)`, `.to(...)`, `.limit(...)` are optional.
+  await RunAgentJob.schedule(payload).id('ai-daily-digest').cron('0 9 * * *').timezone('UTC').run()
+
+  // Repeating interval. `.every(...)` is mutually exclusive with `.cron(...)` on one builder.
+  await RunAgentJob.schedule({
+    prompt: 'Check for open follow-ups',
+    agentName: 'scheduled-agent',
+  })
+    .id('ai-hourly-follow-ups')
+    .every('1h')
+    .run()
+}

@@ -107,6 +107,19 @@ export default class AiProvider {
     if (inTest(app)) {
       await this.registerTestingHooks(app)
     }
+
+    // Optional `@adonisjs/queue` (`RegisterAiJobs` is itself a no-op when it is not installed); skip `warmup`.
+    await this.registerAiJobs(app)
+  }
+
+  /** Register kit queue jobs with `@adonisjs/queue` `Locator` when available. Additive; no app queue provider. */
+  async registerAiJobs(app: ApplicationService): Promise<void> {
+    try {
+      const { RegisterAiJobs } = await import('../src/queue/register.js')
+      await RegisterAiJobs(app)
+    } catch {
+      // optional `@adonisjs/queue` unavailable; `RegisterAiJobs` itself is no-op when the package is missing
+    }
   }
 
   /** Register additive, lazy, no-op-safe testing hooks in test mode. */

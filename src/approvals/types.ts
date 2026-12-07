@@ -51,3 +51,6 @@ export interface StoredApproval {
 export interface ApprovalState {
   approvals: StoredApproval[]
 }
+
+/** Options of a call that continues a paused step; re-exported for `ResumeApprovalsJob`. `ResumeCallOptions`. */
+export type { ResumeCallOptions } from '../conversations/conversations.js'

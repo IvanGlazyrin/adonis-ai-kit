@@ -2,6 +2,11 @@ import type Configure from '@adonisjs/core/commands/configure'
 import type { Prompt } from '@poppinss/prompts'
 import { stubsRoot, aiConfigStub, conversationsMigrationStub, llmCostRecordsMigrationStub } from './stubs/main.js'
 
+/** Optional `@adonisjs/queue`; only register commands when installed. Never register its app provider here. */
+export const QUEUE_PACKAGE = '@adonisjs/queue'
+/** `@adonisjs/queue` Ace commands (`make:job`, `queue:work`, `queue:scheduler:*`, `queue:migrate`, ...). */
+export const QUEUE_COMMANDS = '@adonisjs/queue/commands'
+
 /**
  * Runs on `node ace add adonis-ai-kit` and `node ace configure adonis-ai-kit`:
  * registers the provider (`adonis-ai-kit/providers/ai_provider`) and the Ace commands (`adonis-ai-kit/commands`),
@@ -16,15 +21,19 @@ import { stubsRoot, aiConfigStub, conversationsMigrationStub, llmCostRecordsMigr
  * (`conversationsMigrationStub`, `create_ai_conversations_tables`) is only published when confirmed, and
  * `node ace ai:migrate` (or `@adonisjs/lucid` `migration:run`) runs it. The `llm_cost_records` migration
  * (`llmCostRecordsMigrationStub`, `create_llm_cost_records_table`, for `LucidCostSink`) is scaffolded too, then
- * `@adonisjs/lucid` `migration:run` is invoked when available. `@adonisjs/queue` `commands` /
- * `@adonisjs/lucid` `commands` remain app-owned.
+ * `@adonisjs/lucid` `migration:run` is invoked when available. `@adonisjs/lucid` `commands` remain app-owned.
+ * `@adonisjs/queue` commands are registered only when the optional package is installed; no app queue provider is added.
+ * Queue scheduler + `queue_jobs`/`queue_schedules` stubs ship for apps that want `@adonisjs/queue`.
  */
 export async function configure(command: Configure): Promise<void> {
   const codemods = await command.createCodemods()
+  const queueCommandsAvailable = await canImport(QUEUE_PACKAGE)
 
   await codemods.updateRcFile((rcFile) => {
     rcFile.addProvider('adonis-ai-kit/providers/ai_provider')
     rcFile.addCommand('adonis-ai-kit/commands')
+    // Additive optional wiring only: app registers `@adonisjs/queue` provider; kit never does. No hard require.
+    if (queueCommandsAvailable) rcFile.addCommand(QUEUE_COMMANDS)
   })
 
   const { randomBytes } = await import('node:crypto')
@@ -66,6 +75,16 @@ export async function configure(command: Configure): Promise<void> {
 
 /** AdonisJS `@adonisjs/lucid` `migration:run`. */
 export const LUCID_MIGRATION_RUN_COMMAND = 'migration:run'
+
+/** Lazy optional-package check; never hard-requires `@adonisjs/queue`. */
+async function canImport(packageName: string): Promise<boolean> {
+  try {
+    await import(packageName)
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * Invoke `@adonisjs/lucid` `migration:run` if registered; otherwise advise `node ace migration:run`.

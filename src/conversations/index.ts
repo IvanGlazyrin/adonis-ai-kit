@@ -1,5 +1,5 @@
 export { Conversations } from './conversations.js'
-export type { ConversationsOptions, ConversationTurn } from './conversations.js'
+export type { ConversationsOptions, ConversationTurn, ResumeCallOptions } from './conversations.js'
 export { MemoryConversationStore } from './memory_store.js'
 export {
   ConversationConflictError,

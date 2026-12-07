@@ -1,0 +1,28 @@
+{{{
+  exports({
+    to: app.makePath(migration.folder, entity.path, migration.fileName)
+  })
+}}}
+import { BaseSchema } from '@adonisjs/lucid/schema'
+import { KnexQueueSchemaService } from '@adonisjs/queue/drivers/knex_adapter'
+
+/**
+ * `@adonisjs/queue` v0.7 `migration.stub`, tables `queue_jobs` + `queue_schedules`.
+ * Requires optional `@adonisjs/queue` + `@adonisjs/lucid`. Run app `@adonisjs/lucid` `migration:run`
+ * (and `@adonisjs/queue` `queue:migrate` for adapter upgrades). No separate scheduler-run command.
+ */
+export default class extends BaseSchema {
+  async up() {
+    const schemaService = new KnexQueueSchemaService(this.db.getWriteClient())
+
+    await schemaService.createJobsTable('queue_jobs')
+    await schemaService.createSchedulesTable('queue_schedules')
+  }
+
+  async down() {
+    const schemaService = new KnexQueueSchemaService(this.db.getWriteClient())
+
+    await schemaService.dropSchedulesTable('queue_schedules')
+    await schemaService.dropJobsTable('queue_jobs')
+  }
+}

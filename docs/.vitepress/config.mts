@@ -90,6 +90,7 @@ export default defineConfig({
           { text: 'Agents & Manifests', link: '/guide/agents' },
           { text: 'Tools & Security Guardrails', link: '/guide/tools-guardrails' },
           { text: 'Human Tool Approval (HITL)', link: '/guide/resumable-approvals' },
+          { text: 'Queue & Scheduler', link: '/guide/queue' },
           { text: 'MCP Servers as Tools', link: '/guide/mcp-tools' },
           { text: 'ACP Coding Agents', link: '/guide/acp-agents' },
           { text: 'Step Control, Cache & Recovery', link: '/guide/step-control-and-cache' },
