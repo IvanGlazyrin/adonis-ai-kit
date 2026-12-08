@@ -24,6 +24,21 @@ export default await Env.create(new URL('../', import.meta.url), {
 })
 `
 
+/** Same fixture rc file, but with a pre-existing `./config/ai.ts` meta file that must be kept as-is. */
+const ADONISRC_WITH_AI_META_FILE = `import { defineConfig } from '@adonisjs/core/app'
+
+export default defineConfig({
+  commands: [() => import('@adonisjs/core/commands')],
+  providers: [() => import('@adonisjs/core/providers/app_provider')],
+  metaFiles: [
+    {
+      pattern: './config/ai.ts',
+      reloadServer: false,
+    },
+  ],
+})
+`
+
 /** A throwaway AdonisJS app on disk: just the files the codemods edit. */
 function makeFixtureApp() {
   const root = mkdtempSync(join(tmpdir(), 'adonis-ai-configure-'))
@@ -149,6 +164,27 @@ test.group('configure', (group) => {
     const rc = readFileSync(join(root, 'adonisrc.ts'), 'utf-8')
     assert.include(rc, "import('adonis-ai-kit/providers/ai_provider')")
     assert.include(rc, "import('adonis-ai-kit/commands')")
+  })
+
+  test('configure registers ./config/ai.ts as a reload-triggering meta file once', async ({ assert }) => {
+    await runConfigure(root)
+    await runConfigure(root)
+
+    const rc = readFileSync(join(root, 'adonisrc.ts'), 'utf-8')
+    // AdonisJS HMR watches `adonisrc.ts` metaFiles (`app.rcFile.metaFiles`), not `app.metaFiles`.
+    assert.lengthOf(rc.match(/pattern:\s*'\.\/config\/ai\.ts'/g) ?? [], 1)
+    assert.match(rc, /reloadServer:\s*true/)
+  })
+
+  test('configure keeps an existing ./config/ai.ts meta file untouched', async ({ assert }) => {
+    writeFileSync(join(root, 'adonisrc.ts'), ADONISRC_WITH_AI_META_FILE)
+
+    await runConfigure(root)
+
+    const rc = readFileSync(join(root, 'adonisrc.ts'), 'utf-8')
+    assert.lengthOf(rc.match(/pattern:\s*'\.\/config\/ai\.ts'/g) ?? [], 1)
+    assert.match(rc, /reloadServer:\s*false/)
+    assert.notMatch(rc, /reloadServer:\s*true/)
   })
 
   test('configure creates the conversations migration only when confirmed', async ({ assert }) => {

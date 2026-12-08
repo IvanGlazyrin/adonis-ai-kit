@@ -1,6 +1,7 @@
 import type Configure from '@adonisjs/core/commands/configure'
 import type { Prompt } from '@poppinss/prompts'
 import { stubsRoot, aiConfigStub, conversationsMigrationStub, llmCostRecordsMigrationStub } from './stubs/main.js'
+import { AI_CONFIG_META_FILE } from './src/adonis/hmr.js'
 
 /** Optional `@adonisjs/queue`; only register commands when installed. Never register its app provider here. */
 export const QUEUE_PACKAGE = '@adonisjs/queue'
@@ -10,7 +11,8 @@ export const QUEUE_COMMANDS = '@adonisjs/queue/commands'
 /**
  * Runs on `node ace add adonis-ai-kit` and `node ace configure adonis-ai-kit`:
  * registers the provider (`adonis-ai-kit/providers/ai_provider`) and the Ace commands (`adonis-ai-kit/commands`),
- * defines env variables + validations, and creates `config/ai.ts` (an existing file is kept).
+ * defines env variables + validations, creates `config/ai.ts` (an existing file is kept), and registers
+ * `./config/ai.ts` in `adonisrc.ts` `metaFiles` with `reloadServer: true` (AdonisJS HMR; idempotent).
  *
  * Env vars (`@adonisjs/env`, `Env.schema.string.optional()`):
  * - `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_APPROVAL_SECRET`.
@@ -34,6 +36,9 @@ export async function configure(command: Configure): Promise<void> {
     rcFile.addCommand('adonis-ai-kit/commands')
     // Additive optional wiring only: app registers `@adonisjs/queue` provider; kit never does. No hard require.
     if (queueCommandsAvailable) rcFile.addCommand(QUEUE_COMMANDS)
+    // AdonisJS HMR watches `app.rcFile.metaFiles`: editing `config/ai.ts` reloads the dev server.
+    // `addMetaFile` is idempotent and keeps an existing pattern untouched. The kit never calls `node:fs.watch`.
+    rcFile.addMetaFile(AI_CONFIG_META_FILE, true)
   })
 
   const { randomBytes } = await import('node:crypto')

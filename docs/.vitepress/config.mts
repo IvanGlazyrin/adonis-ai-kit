@@ -71,6 +71,7 @@ export default defineConfig({
           { text: 'Installation', link: '/guide/installation' },
           { text: 'Configuration', link: '/guide/configuration' },
           { text: 'AdonisJS Integration', link: '/guide/adonisjs' },
+          { text: 'Migrating optimus-grid', link: '/guide/migration-optimus-grid' },
         ],
       },
       {

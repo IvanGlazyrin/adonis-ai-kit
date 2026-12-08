@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { test } from '@japa/runner'
 import {
   appConfigPath,
   appEnvironment,
+  appHostPath,
   appMakePath,
   appMode,
   appPath,
@@ -103,10 +106,42 @@ test('path helpers read appRoot / makePath / configPath / hostPath', ({ assert }
   assert.equal(appConfigPath(app, 'ai.ts'), '/x/config/ai.ts')
 })
 
+test('appHostPath prefers app.hostPath and falls back to appMakePath', ({ assert }) => {
+  const withHostPath = {
+    appRoot: '/x',
+    makePath: (...s: string[]) => ['/x', ...s].join('/'),
+    hostPath: (...s: string[]) => ['/host', ...s].join('/'),
+  } as any
+  assert.equal(appHostPath(withHostPath, 'config', 'ai.ts'), '/host/config/ai.ts')
+
+  // No app.hostPath: app.makePath is used.
+  const noHostPath = { appRoot: '/x', makePath: (...s: string[]) => ['/x', ...s].join('/') } as any
+  assert.equal(appHostPath(noHostPath, 'config', 'ai.ts'), '/x/config/ai.ts')
+
+  // app.hostPath throws (app not booted): fall back to app.makePath / app.appRoot.
+  const throwingHostPath = {
+    appRoot: '/x',
+    makePath: (...s: string[]) => ['/x', ...s].join('/'),
+    hostPath: () => {
+      throw new Error('app not booted')
+    },
+  } as any
+  assert.equal(appHostPath(throwingHostPath, 'config'), '/x/config')
+  assert.equal(appHostPath({ appRoot: '/x' } as any, 'config'), resolve('/x', 'config'))
+})
+
+test('hostPath loads @adonisjs/core/services/app lazily', async ({ assert }) => {
+  const source = readFileSync(join(process.cwd(), 'src', 'host_paths.ts'), 'utf-8')
+  assert.include(source, "await import('@adonisjs/core/services/app')")
+  // No static import of the app service at module load time.
+  assert.notMatch(source, /^import .*@adonisjs\/core\/services\/app/m)
+})
+
 test('hostPath is exposed (src/host_paths)', async ({ assert }) => {
   assert.isFunction(hostPath)
   const resolved = await hostPath('storage', 'models')
   assert.isString(resolved)
+  assert.isTrue(resolved.endsWith(join('storage', 'models')))
 })
 
 test('appRoot accepts a URL appRoot', ({ assert }) => {

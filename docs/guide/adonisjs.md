@@ -119,6 +119,44 @@ skipped. `app.rcFile.metaFiles` is read from `app.rcFile` (not `app.metaFiles`),
 `app.errorHandler` is not used. `app.terminating`, `app.ready`, `app.booted`, `app.starting`,
 `app.terminated` are used only when present.
 
+## HMR & meta files
+
+AdonisJS owns file watching. `node ace serve --hmr` watches the meta files declared in
+`adonisrc.ts`, read from `app.rcFile.metaFiles` (`MetaFileNode { pattern, reloadServer }` from
+`@adonisjs/application/types`) - **never `app.metaFiles`**. `configure` registers the kit config:
+
+```ts
+// adonisrc.ts (added by `node ace configure adonis-ai-kit`, idempotently)
+metaFiles: [
+  {
+    pattern: './config/ai.ts',
+    reloadServer: true,
+  },
+],
+```
+
+An existing `./config/ai.ts` entry is kept untouched. The kit itself never calls
+`node:fs.watch`; HMR is fully AdonisJS-owned. On reload the process restarts instead of
+reopening resources in place: `AiProvider.start()` registers `app.terminating` once, so
+`shutdown()` runs on termination, and `warmup` apps skip optional wiring. Agent manifests,
+skills, and the models.dev catalog are re-read after a restart; for in-process (hot-hook)
+reloads the kit exposes manual cache invalidation (`AgentLoader.invalidateCache()`,
+`CatalogModelResolver.invalidateCache()`, `ModelsDevSource.resetCache()`) and still
+registers no watcher.
+
+```ts
+import {
+  AI_CONFIG_META_FILE, appMetaFiles, hasMetaFile,
+  metaFileNode, ensureMetaFile, reloadOnMetaFileChange,
+} from 'adonis-ai-kit/adonis'
+
+appMetaFiles(app)                       // app.rcFile.metaFiles ([] when absent)
+hasMetaFile(app, AI_CONFIG_META_FILE)    // pattern already registered?
+metaFileNode('./config/ai.ts')           // { pattern, reloadServer: true }
+ensureMetaFile(appMetaFiles(app), './config/ai.ts') // new list, idempotent, input not mutated
+reloadOnMetaFileChange(app, './config/ai.ts')       // reloadServer === true for that pattern
+```
+
 ## Testing
 
 In tests (`isTest(app)`, i.e. `app.getMode() === 'test'`), override the binding without touching
@@ -159,13 +197,14 @@ usingVineJS(app)    // app.usingVineJS
 ### Paths
 
 ```ts
-import { appRoot, appPath, appMakePath, configPath, appConfigPath, hostPath } from 'adonis-ai-kit/adonis'
+import { appRoot, appPath, appMakePath, configPath, appConfigPath, appHostPath, hostPath } from 'adonis-ai-kit/adonis'
 
 appRoot(app)              // app.appRoot (URL -> filesystem path)
 appPath(app, ...segments) // appMakePath alias
 appMakePath(app, ...s)    // app.makePath(...s) ?? app.appRoot + s
 configPath(app, ...s)     // app.configPath(...s) ?? appRoot/config + s
 appConfigPath(app, ...s)  // app.configPath(...s)
+appHostPath(app, ...s)    // app.hostPath(...s) ?? app.makePath(...s)
 await hostPath(...s)      // app.makePath(...s) via @adonisjs/core/services/app, else working-dir + s (async)
 ```
 

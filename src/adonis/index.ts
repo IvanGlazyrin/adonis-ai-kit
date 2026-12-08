@@ -13,6 +13,7 @@
 export * from './mode.js'
 export * from './container.js'
 export * from './app_state.js'
+export * from './hmr.js'
 export * from './config.js'
 export * from './secrets.js'
 export * from './auth.js'
