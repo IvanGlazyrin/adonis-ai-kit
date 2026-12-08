@@ -97,6 +97,8 @@ try {
       extraSecrets: [process.env.SOME_TOKEN],          // masked by value
     })
     // { status, code, message, body: { code, message } }
+    // If you throw this, your handler/status page must send `http.body`:
+    // the stock AdonisJS renderers only send `message`.
     throw aiExceptionToHttp(error) // E_HTTP_EXCEPTION with status/code/body
   }
   throw error
@@ -134,7 +136,15 @@ server.errorHandler(() => import('#exceptions/handler'))
 // app/exceptions/handler.ts (also shipped as stubs/app/exceptions/ai_handler.stub)
 import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
-import { aiExceptionToHttp, isAiException, renderAiError } from 'adonis-ai-kit/adonis'
+import { isAiException, renderAiError } from 'adonis-ai-kit/adonis'
+
+/** API keys from config/ai.ts, so a provider error that echoes one is masked. */
+function aiProviderSecrets(): string[] {
+  const config = app.config.get<{ providers?: Record<string, { apiKey?: string }> }>('ai', {})
+  return Object.values(config.providers ?? {})
+    .map((provider) => provider?.apiKey)
+    .filter((key): key is string => typeof key === 'string' && key.length > 0)
+}
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   protected debug = !app.inProduction
@@ -142,14 +152,18 @@ export default class HttpExceptionHandler extends ExceptionHandler {
 
   async handle(error: unknown, ctx: HttpContext) {
     if (isAiException(error)) {
-      return super.handle(aiExceptionToHttp(error), ctx)
+      const rendered = renderAiError(error, { extraSecrets: aiProviderSecrets() })
+      // Do NOT hand the mapped exception to super.handle: the default renderers send
+      // only `error.message`, dropping `code` and `body`.
+      ctx.response.status(rendered.status).send(rendered.body)
+      return
     }
     return super.handle(error, ctx)
   }
 
   async report(error: unknown, ctx: HttpContext) {
     if (isAiException(error)) {
-      const { code, message, status } = renderAiError(error)
+      const { code, message, status } = renderAiError(error, { extraSecrets: aiProviderSecrets() })
       ctx.logger.error({ code, status, message }, 'AI request failed')
       return
     }
@@ -158,8 +172,21 @@ export default class HttpExceptionHandler extends ExceptionHandler {
 }
 ```
 
+This is the important part: `super.handle` uses AdonisJS's default renderers, and those send
+only `error.message` (JSON is `{ message }`; HTML and JSON-API use the message/title). They
+ignore an `E_HTTP_EXCEPTION`'s `body` and `code`, so the AI branch sends
+`ctx.response.status(rendered.status).send(rendered.body)` itself. For HTML, render a view (or
+escaped text) from `rendered.status`, `rendered.code` and `rendered.message`; never interpolate
+the raw error. `aiExceptionToHttp` remains useful for your own renderer or status page: it
+returns the real `E_HTTP_EXCEPTION` with `status`, `code` and `body`.
+
+`extraSecrets` accepts every configured provider key (shown above). When only one provider is
+involved, `providerSecret` is the narrower option (with `aiConfig` being the `config/ai.ts`
+value):
+`renderAiError(error, { providerSecret: aiConfig.providers?.openai?.apiKey })`.
+
 Registering the kit handler automatically is **not** required. Copy the stub or call
-`aiExceptionToHttp` from your own handler.
+`renderAiError` from your own handler.
 
 > [!WARNING]
 > Never log the raw `AiException` or its `cause` for a provider failure: SDK errors can carry

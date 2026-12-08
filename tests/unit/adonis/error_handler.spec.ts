@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from '@japa/runner'
 import { Exception } from '@adonisjs/core/exceptions'
 import {
@@ -178,4 +180,26 @@ test('mapping never attaches an app or reads app.errorHandler', ({ assert }) => 
   assert.isUndefined(app.errorHandler)
   const http = aiExceptionToHttp(new AiException('x'))
   assert.isUndefined((http as any).app)
+})
+
+const repoRoot = join(import.meta.dirname, '..', '..', '..')
+const read = (path: string) => readFileSync(join(repoRoot, path), 'utf8')
+
+test.group('AI exception handler stub + docs', () => {
+  test('the handler sends the mapped status and the safe body', ({ assert }) => {
+    const stub = read('stubs/app/exceptions/ai_handler.stub')
+    assert.include(stub, 'ctx.response.status(rendered.status).send(rendered.body)')
+    assert.notInclude(stub, 'super.handle(aiExceptionToHttp')
+    assert.include(stub, 'isAiException')
+    assert.include(stub, 'renderAiError')
+    assert.include(stub, 'extraSecrets')
+    assert.notMatch(stub, /app\.errorHandler\s*[=(.]/)
+  })
+
+  test('the docs example sends the body too and explains the default renderer', ({ assert }) => {
+    const docs = read('docs/guide/errors.md')
+    assert.include(docs, 'ctx.response.status(rendered.status).send(rendered.body)')
+    assert.notInclude(docs, 'super.handle(aiExceptionToHttp')
+    assert.include(docs, 'server.errorHandler')
+  })
 })

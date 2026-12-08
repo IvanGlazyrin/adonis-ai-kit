@@ -1,6 +1,6 @@
 import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
-import { aiExceptionToHttp, isAiException, renderAiError } from 'adonis-ai-kit/adonis'
+import { isAiException, renderAiError } from 'adonis-ai-kit/adonis'
 
 /**
  * App exception handler with AI error mapping.
@@ -11,16 +11,30 @@ import { aiExceptionToHttp, isAiException, renderAiError } from 'adonis-ai-kit/a
  * server.errorHandler(() => import('#exceptions/handler'))
  * ```
  *
- * An `AiException` becomes an AdonisJS `E_HTTP_EXCEPTION` (`HttpException`) with the mapped
- * status and the `E_AI_*` code; everything else is handled by AdonisJS as before.
+ * An `AiException` is rendered explicitly with its mapped status and safe `{ code, message }`
+ * body. Do not hand it to `super.handle` as an `E_HTTP_EXCEPTION`: the default AdonisJS
+ * renderers only send `error.message`, dropping `code` and `body`.
  */
+
+/** API keys from the app's `config/ai.ts`, so a provider error that echoes one is masked. */
+function aiProviderSecrets(): string[] {
+  const config = app.config.get<{ providers?: Record<string, { apiKey?: string }> }>('ai', {})
+  return Object.values(config.providers ?? {})
+    .map((provider) => provider?.apiKey)
+    .filter((key): key is string => typeof key === 'string' && key.length > 0)
+}
+
 export default class HttpExceptionHandler extends ExceptionHandler {
   protected debug = !app.inProduction
   protected renderStatusPages = app.inProduction
 
   async handle(error: unknown, ctx: HttpContext) {
     if (isAiException(error)) {
-      return super.handle(aiExceptionToHttp(error), ctx)
+      const rendered = renderAiError(error, { extraSecrets: aiProviderSecrets() })
+      // The default renderers only send `error.message`; send the mapped status and the
+      // safe body ourselves. For HTML, render a view from these fields and escape them.
+      ctx.response.status(rendered.status).send(rendered.body)
+      return
     }
     return super.handle(error, ctx)
   }
@@ -28,7 +42,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
   async report(error: unknown, ctx: HttpContext) {
     if (isAiException(error)) {
       // Log only the sanitized code/message: the raw error and its cause may carry a credential.
-      const { code, message, status } = renderAiError(error)
+      const { code, message, status } = renderAiError(error, { extraSecrets: aiProviderSecrets() })
       ctx.logger.error({ code, status, message }, 'AI request failed')
       return
     }
