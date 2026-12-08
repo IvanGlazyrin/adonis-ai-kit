@@ -97,6 +97,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Upgrade notes and breaking changes for this release are in [`docs/guide/upgrade-1.6.0.md`](docs/guide/upgrade-1.6.0.md): async `bindAi`/`restoreAi`/`resetAi`, `EventSink.emit` accepting `void | Promise<void>`, new `AiEvent` union members, and `AiDefaults.conversation` becoming `Partial<ConversationCallOptions>`.
 - `AiConfig.resolver` now accepts `'catalog'` in addition to a `ModelResolver` object, wiring the built-in `ModelsDevSource` and `config.providers` keys/URLs automatically; omitting `resolver` keeps the fail-closed `ProviderConfigError` for string entries in `models` chains.
 - `generateText<T>`, `streamText<T>`, `AgentRunner.run<T>`, `AgentRunner.runStream<T>`, and `ChatBuilder` now infer `output: T` when `schema: z.ZodType<T>` is passed; `stream.consume()` now also populates `output`, `toolCalls`, `toolResults`, `steps`, `costUsd`, and `conversation`.
 
