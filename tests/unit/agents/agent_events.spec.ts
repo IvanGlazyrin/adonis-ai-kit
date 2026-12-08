@@ -3,6 +3,7 @@ import { AgentRunner, type AgentManagerClient } from '../../../src/agents/agent_
 import type { AgentPromptConfig } from '../../../src/agents/loader.js'
 import type { AiAgentEvent } from '../../../src/events/agent_events.js'
 import type { AiEvent } from '../../../src/events/types.js'
+import type { ConversationCallOptions } from '../../../src/conversations/types.js'
 import type { GenerateTextResult } from '../../../src/types.js'
 
 const agentConfig = (overrides: Partial<AgentPromptConfig> = {}): AgentPromptConfig => ({
@@ -112,6 +113,44 @@ test.group('AgentRunner agent events', () => {
     assert.equal(started.owner, 'user:42')
   })
 
+  test('scoped manager conversation defaults supply the owner for a call that only passes the id', async ({ assert }) => {
+    const { events, observer } = collector()
+    const calls: Array<Record<string, unknown>> = []
+    const manager = {
+      getDefaults: () => ({ conversation: { owner: 'user:1' } }),
+      async generateText(options: Record<string, unknown>) {
+        calls.push(options)
+        return result()
+      },
+    } as unknown as AgentManagerClient
+    const runner = new AgentRunner(manager, agentConfig(), { observer })
+
+    await runner.run({ prompt: 'hi', conversation: { id: 'conv-1' } as ConversationCallOptions })
+
+    assert.deepEqual(calls[0].conversation, { id: 'conv-1', owner: 'user:1' })
+    const started = events.find((e) => e.type === 'agent:started')!
+    assert.equal(started.conversationId, 'conv-1')
+    assert.equal(started.owner, 'user:1')
+  })
+
+  test('conversation merge precedence: scoped defaults < runner < call', async ({ assert }) => {
+    const calls: Array<Record<string, unknown>> = []
+    const manager = {
+      getDefaults: () => ({ conversation: { id: 'scoped-id', owner: 'scoped-owner' } }),
+      async generateText(options: Record<string, unknown>) {
+        calls.push(options)
+        return result()
+      },
+    } as unknown as AgentManagerClient
+    const runner = new AgentRunner(manager, agentConfig(), {
+      conversation: { owner: 'runner-owner' } as ConversationCallOptions,
+    })
+
+    await runner.run({ prompt: 'hi', conversation: { id: 'call-id' } as ConversationCallOptions })
+
+    assert.deepEqual(calls[0].conversation, { id: 'call-id', owner: 'runner-owner' })
+  })
+
   test('agent:failed is emitted and the error rethrown; observer errors are swallowed', async ({ assert }) => {
     const { events, observer } = collector()
     const failing = stubManager(() => Promise.reject(new Error('model down')))
@@ -139,6 +178,24 @@ test.group('AgentRunner agent events', () => {
     })
     const ok = await noisy.run('hi')
     assert.equal(ok.text, 'done')
+  })
+
+  test('agent:failed message is sanitized: provider keys never reach the observer', async ({ assert }) => {
+    const { events, observer } = collector()
+    const failing = stubManager(() =>
+      Promise.reject(
+        new Error('401 unauthorized: apiKey=sk-live-abcdef1234567890 header=Bearer ghp_abcdefghijklmnop')
+      )
+    )
+    const runner = new AgentRunner(failing, agentConfig(), { observer })
+
+    await assert.rejects(() => runner.run('hi'))
+
+    const failed = events.find((e) => e.type === 'agent:failed')!
+    assert.isDefined(failed.errorClass)
+    assert.isString(failed.message)
+    assert.notInclude(failed.message!, 'sk-live-abcdef1234567890')
+    assert.notInclude(failed.message!, 'ghp_abcdefghijklmnop')
   })
 
   test('approval:pending is emitted for awaiting-approval results', async ({ assert }) => {

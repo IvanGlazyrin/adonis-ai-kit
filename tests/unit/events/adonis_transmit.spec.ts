@@ -168,7 +168,6 @@ test.group('registerAiTransmitRoutes', () => {
     await registerAiTransmitRoutes(app as any, routeHandlerModifier as any)
 
     assert.include(made, 'transmit')
-    assert.include(made, 'router')
     assert.deepEqual(calls, [[routeHandlerModifier]])
   })
 
@@ -351,7 +350,7 @@ test.group('AiProvider transmit option', () => {
       } as any
       const provider = new (AiProvider as any)(app, passedOptions ?? {})
       provider.registerAiJobs = async () => {}
-      await provider.start()
+      await provider.boot()
       return { routeCalls, made }
     }
 
@@ -362,7 +361,6 @@ test.group('AiProvider transmit option', () => {
     const modifier = () => {}
     const enabled = await run(undefined, { transmit: { registerRoutes: true, routeHandlerModifier: modifier } })
     assert.include(enabled.made, 'transmit')
-    assert.include(enabled.made, 'router')
     // `passedOptions.transmit` wins; inspect explicit separate run for modifier forwarding.
     const explicit = await run({ registerRoutes: false }, { transmit: { registerRoutes: true, routeHandlerModifier: modifier } })
     assert.deepEqual(explicit.routeCalls, [[modifier]])

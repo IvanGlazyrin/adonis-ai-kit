@@ -3,6 +3,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import { AiManager } from '../../../src/ai_manager.js'
 import { defineConfig } from '../../../src/define_config.js'
 import type { AgentCostRecord } from '../../../src/budget/types.js'
+import type { AiEvent, AiObserver } from '../../../src/events/types.js'
 import type { BudgetConfig } from '../../../src/types.js'
 
 const usage = (inp: number, out: number) => ({
@@ -12,7 +13,7 @@ const usage = (inp: number, out: number) => ({
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
 
-const manager = (budget: BudgetConfig) => {
+const manager = (budget: BudgetConfig, observer?: AiObserver) => {
   const warnings: string[] = []
   const model = new MockLanguageModelV4({
     provider: 'mock',
@@ -31,7 +32,7 @@ const manager = (budget: BudgetConfig) => {
       catalog: { autoPricing: false },
       budget,
     } as any),
-    { info() {}, warn: (m: string) => void warnings.push(m), error() {}, debug() {} }
+    { logger: { info() {}, warn: (m: string) => void warnings.push(m), error() {}, debug() {} }, observer }
   )
   return { ai, warnings }
 }
@@ -100,6 +101,18 @@ test.group('AiManager cost sink from config', () => {
     const tracker = ai.getCostTracker()
     assert.lengthOf(tracker.getRecords(), 2)
     assert.equal(tracker.getTotalCalls(), 3)
+  })
+
+  test('the manager observer receives ai:cost from recorded costs', async ({ assert }) => {
+    const events: AiEvent[] = []
+    const { ai } = manager({}, { emit: (event: AiEvent) => void events.push(event) })
+
+    await ai.generateText({ prompt: 'hi', agentName: 'writer', maxRetries: 0 })
+
+    const cost = events.find((event) => event.type === 'cost')
+    assert.isDefined(cost)
+    assert.equal(cost!.agentName, 'writer')
+    assert.equal(cost!.usage?.totalTokens, 50)
   })
 })
 

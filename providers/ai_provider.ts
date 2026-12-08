@@ -64,7 +64,8 @@ declare module '@adonisjs/core/types' {
  *
  * Lifecycle (AdonisJS `ContainerProviderContract`):
  * - `register()`: binds the `ai` singleton. No other services are touched.
- * - `boot()`: installs the `response.streamAI` macro.
+ * - `boot()`: installs the `response.streamAI` macro; when `transmit.registerRoutes === true` it also registers
+ *   `@adonisjs/transmit` `__transmit/*` routes (explicit opt-in; apps normally own `start/routes`). Warmup skips.
  * - `start()`: called after all providers booted, before preloads. Registers `app.terminating`
  *   (once) so `shutdown()` runs on app termination. Registers no routes. In `warmup` mode it
  *   skips optional resource wiring entirely (no DB/queue/transmit/redis/spawn).
@@ -92,8 +93,12 @@ export default class AiProvider {
       const rawConfig = await resolveAiConfig(this.app)
       // Auto-wire a durable `LucidConversationStore` when `@adonisjs/lucid` is present and
       // `conversations.durable` / `conversations.store === 'lucid'`; `MemoryConversationStore` otherwise.
-      const { wireLucidConversations } = await import('../src/lucid/lucid_resolving.js')
-      const config = await wireLucidConversations(this.app, rawConfig)
+      // A warmup app opens no resources, so it keeps the raw config (never resolves `lucid.db`).
+      let config = rawConfig
+      if (!isWarmup(this.app)) {
+        const { wireLucidConversations } = await import('../src/lucid/lucid_resolving.js')
+        config = await wireLucidConversations(this.app, rawConfig)
+      }
       const logger = await this.app.container.make('logger')
       const emitter = await this.app.container.make('emitter')
 
@@ -147,6 +152,18 @@ export default class AiProvider {
   async boot() {
     const { registerResponseMacro } = await import('../src/response_macro.js')
     registerResponseMacro()
+    // Optional `@adonisjs/transmit`; **not** auto-registered unless `transmit.registerRoutes === true`.
+    // Apps normally call `registerAiTransmitRoutes(app)` / `transmit.registerRoutes()` from app-owned `start/routes`.
+    // Registering here (not in `start`) keeps `start()` route-free; warmup opens no resources.
+    if (isWarmup(this.app)) return
+    const transmitOption = this.transmitOption()
+    if (typeof transmitOption === 'object' && transmitOption.registerRoutes === true) {
+      const { registerAiTransmitRoutes } = await import('../src/events/adonis_transmit.js')
+      await registerAiTransmitRoutes(
+        this.app as unknown as { container?: { make?(key: string): Promise<unknown> | unknown }; getMode?: () => string },
+        transmitOption.routeHandlerModifier
+      )
+    }
   }
 
   /**
@@ -175,17 +192,6 @@ export default class AiProvider {
 
     // Optional `@adonisjs/queue` (`RegisterAiJobs` is itself a no-op when it is not installed); skip `warmup`.
     await this.registerAiJobs(app)
-
-    // Optional `@adonisjs/transmit`; **not** auto-registered unless `transmit.registerRoutes === true`.
-    // Apps normally call `registerAiTransmitRoutes(app)` / `transmit.registerRoutes()` from app-owned `start/routes`.
-    const transmitOption = this.transmitOption()
-    if (typeof transmitOption === 'object' && transmitOption.registerRoutes === true) {
-      const { registerAiTransmitRoutes } = await import('../src/events/adonis_transmit.js')
-      await registerAiTransmitRoutes(
-        app as unknown as { container?: { make?(key: string): Promise<unknown> | unknown }; getMode?: () => string },
-        transmitOption.routeHandlerModifier
-      )
-    }
   }
 
   /** `AiProviderOptions.transmit`, falling back to `app.config.get('ai.transmit')`. */

@@ -1,32 +1,5 @@
 import type { ConversationStore } from '../conversations/types.js'
-import { AI_CONTAINER_KEY, aiContainer } from '../adonis/index.js'
 import { bindFakeAi, resetAi } from './reset.js'
-
-/**
- * Capture the original `'ai'` before overriding, so `withFakeAi` can rebind it on `@adonisjs/fold`.
- *
- * Rebind only when the original binding is **confirmed** (`container.hasBinding('ai') === true`) and the resolved
- * `value !== undefined`. Otherwise return `{ ok: false }` and rely on `container.restore('ai')` (+ `restoreAll`
- * fallback) — never rebind `'ai'` to `undefined`.
- */
-async function captureOriginalAi(app: unknown): Promise<{ ok: boolean; value?: unknown }> {
-  const container = aiContainer(app)
-  // original binding must be confirmed via `hasBinding('ai') === true`
-  if (typeof container.hasBinding !== 'function') return { ok: false }
-  try {
-    if (container.hasBinding(AI_CONTAINER_KEY) !== true) return { ok: false }
-  } catch {
-    return { ok: false }
-  }
-  if (typeof container.make !== 'function') return { ok: false }
-  try {
-    const value = await container.make(AI_CONTAINER_KEY)
-    if (value === undefined) return { ok: false } // do not rebind `'ai'` to undefined
-    return { ok: true, value }
-  } catch {
-    return { ok: false }
-  }
-}
 
 /** Key of the conversation store inside `config.ai`. */
 export const CONVERSATION_STORE_CONFIG_KEY = 'ai.conversations.store'
@@ -114,30 +87,21 @@ function unsetKey(root: Record<string, unknown>, key: string): void {
 /**
  * Bind `fake` as the `'ai'` container key (`container.bindValue('ai', fake)`), run `fn`, and restore in `finally`.
  *
- * `container.swap` is class-only in `@adonisjs/fold` and is never called on `'ai'`. Restoration uses
- * `container.restore('ai')` + `container.restoreAll()` fallback. No `app.env`, no `app.metaFiles`, no
- * `app.errorHandler`. Works on `@adonisjs/core` `^7.0.0`, inside `@adonisjs/core/test_utils` / `@japa/plugin-adonisjs`.
+ * `container.swap` is class-only in `@adonisjs/fold` and is never called on `'ai'`. Restoration is the
+ * snapshot-aware `resetAi`: `container.restore('ai')` + `container.restoreAll()`, then the original value is
+ * re-bound when one was captured. No `app.env`, no `app.metaFiles`, no `app.errorHandler`. Works on
+ * `@adonisjs/core` `^7.0.0`, inside `@adonisjs/core/test_utils` / `@japa/plugin-adonisjs`.
  */
 export async function withFakeAi<T>(
   app: unknown,
   fake: unknown,
   fn: (fake: unknown) => T | Promise<T>
 ): Promise<T> {
-  const original = await captureOriginalAi(app) // before binding, so restoration on @adonisjs/fold works
-  const container = aiContainer(app)
-  bindFakeAi(app, fake)
+  await bindFakeAi(app, fake) // snapshots the original `'ai'` before overriding it
   try {
     return await fn(fake)
   } finally {
-    resetAi(app) // container.restore('ai') + container.restoreAll() fallback
-    if (original.ok && original.value !== undefined) {
-      // real @adonisjs/fold: restore() clears swaps; rebind the original value (no public unbind)
-      try {
-        container.bindValue?.(AI_CONTAINER_KEY, original.value)
-      } catch {
-        // ignore containers that reject restoring
-      }
-    }
+    await resetAi(app) // container.restore('ai') + container.restoreAll() + original snapshot
   }
 }
 
@@ -156,11 +120,11 @@ export async function withFakeConversationStore<T>(
 
   try {
     config?.set?.(CONVERSATION_STORE_CONFIG_KEY, store)
-    resetAi(app) // clear any built `'ai'` so it rebuilds with the fake store
+    await resetAi(app) // clear any built `'ai'` so it rebuilds with the fake store
     return await fn(store)
   } finally {
     // restore `previous` when `hadStore`; otherwise clear/unset the key
     restoreConfig(config, CONVERSATION_STORE_CONFIG_KEY, snapshot)
-    resetAi(app)
+    await resetAi(app)
   }
 }

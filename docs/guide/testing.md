@@ -23,16 +23,23 @@ import {
 } from 'adonis-ai-kit/testing'
 ```
 
-- `resetAi(app)` / `restoreAi(app)`: restore `'ai'`. Uses `container.restore('ai')`, with `container.restoreAll()`
-  **fallback** when `restore` is unavailable. `container.swap` is class-only in `@adonisjs/fold` and is never called on
-  `'ai'`; the `'ai'` key is overridden with `container.bindValue('ai', …)`.
-- `bindAi(app, ai)`: `container.bindValue('ai', ai)`.
-- `bindFakeAi(app, fake)`: `container.bindValue('ai', fake)`.
-- `withFakeAi(app, fake, fn)`: `bindFakeAi`, `try { await fn(fake) } finally { resetAi(app) }`.
+- `resetAi(app)` / `restoreAi(app)` (**async**): restore `'ai'`. Calls `container.restore('ai')` and
+  `container.restoreAll()`, then re-binds the original `'ai'` captured by `bindAi`. `container.swap` is class-only in
+  `@adonisjs/fold` and is never called on `'ai'`; the `'ai'` key is overridden with `container.bindValue('ai', …)`.
+- `bindAi(app, ai)` (**async**): snapshots the original `'ai'` (only when it resolves to a value), then
+  `container.bindValue('ai', ai)`.
+- `bindFakeAi(app, fake)`: `bindAi` alias; `container.bindValue('ai', fake)`.
+- `withFakeAi(app, fake, fn)`: `await bindFakeAi`, `try { await fn(fake) } finally { await resetAi(app) }`.
 - `withFakeConversationStore(app, store, fn)`: temporarily set `config.ai.conversations.store`, `try/finally` restore,
-  reset `'ai'`. `conversationStoreContract` still applies to `store`.
-- `resetAiForTest(app, options?)`: `resetAi` + optional lazy `@adonisjs/core/test_utils`, `@japa/plugin-adonisjs`,
+  `await resetAi` so the manager rebuilds with the configured store. `conversationStoreContract` still applies to
+  `store`.
+- `resetAiForTest(app, options?)`: `await resetAi` + optional lazy `@adonisjs/core/test_utils`, `@japa/plugin-adonisjs`,
   `@adonisjs/lucid` / `@adonisjs/queue` hooks.
+
+`@adonisjs/fold` limitation: `bindValue` adds an entry to the container's binding values, and
+`restore`/`restoreAll` only clear swaps; there is no public unbind. Re-binding the snapshotted original makes
+`make('ai')` return it again, but a binding added where none existed cannot be removed programmatically. Prefer
+`withFakeAi` / `withFakeConversationStore`, which restore in `finally`.
 
 ```ts
 import { test } from '@japa/runner'
@@ -41,7 +48,7 @@ import { resetAi, resetAiForTest, withFakeAi } from 'adonis-ai-kit/testing'
 
 test.group('agent', (group) => {
   group.each.setup(() => resetAiForTest(app))
-  group.each.teardown(() => resetAi(app))
+  group.each.teardown(() => resetAi(app)) // returns the promise; Japa awaits it
 
   test('answers from a fake model', async ({ assert }) => {
     await withFakeAi(app, { generateText: async () => ({ text: 'ok' }) }, async () => {
@@ -66,10 +73,12 @@ Japa `setup`/`teardown`. `@adonisjs/core` `services/test_utils` / `@adonisjs/cor
 ### Lucid & Queue (optional, lazy)
 
 - `lucidDatabaseTestUtils(app, connectionName?)`: `@adonisjs/lucid` `DatabaseTestUtils`
-  (`migrate`/`truncate`/`seed`/`wrapInGlobalTransaction`). Lucid registers `testUtils.db(...)` via
+  (`migrate`/`truncate`/`seed`/`wrapInGlobalTransaction`). One implementation, in `adonis-ai-kit/lucid`
+  (`src/lucid/lucid_resolving.ts`); `adonis-ai-kit/testing` re-exports it. Lucid registers `testUtils.db(...)` via
   **`@adonisjs/lucid` `container.resolving('testUtils', …)`**; **`@adonisjs/lucid` `unique`/`exists`** VineJS rules and
   `app.usingVineJS` are preserved. Optional `@adonisjs/lucid` `^22.0.0`. `@adonisjs/lucid` `plugins/db`.
-- `queueFakeAdapter(app)`: `@adonisjs/queue` `FakeAdapter`. Optional `@adonisjs/queue`. Delegates to
+- `queueFakeAdapter(app)`: `@adonisjs/queue` `FakeAdapter` (`QueueFakeAdapter` is the single type from
+  `adonis-ai-kit/queue`). Optional `@adonisjs/queue`. Delegates to
   `adonis-ai-kit/queue` `createQueueFakeAdapter`. Verified `@adonisjs/queue@0.7` does not re-export `FakeAdapter` at
   package root; use `@boringnode/queue/drivers/fake_adapter` (`FakeAdapter`, `fake`) or `@adonisjs/queue`
   `QueueManager.fake()`, which returns `FakeAdapter`. In installed v0.7 the constructor/factory comes from

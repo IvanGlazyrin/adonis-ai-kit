@@ -12,7 +12,7 @@
  *   `appConfigPath`/`appHostPath` are sync pure wrappers.
  * - `app.rcFile.metaFiles` is where meta files live; there is no `app.metaFiles`.
  */
-import { appMode } from './mode.js'
+import { appMode, isProduction } from './mode.js'
 
 export { appMode, isWarmup, isConsole, isTest, isProduction, APP_MODES, type AppMode } from './mode.js'
 export {
@@ -68,11 +68,9 @@ export function appEnvironment(app: unknown): AppEnvironment {
   return 'unknown'
 }
 
-/** `app.inProduction` (or `app.nodeEnvironment === 'production'`). */
+/** `app.inProduction` (or `app.nodeEnvironment === 'production'`). Thin alias of `mode.ts` `isProduction`. */
 export function inProduction(app: unknown): boolean {
-  const anyApp = appOf(app)
-  if (anyApp.inProduction === true) return true
-  return nodeEnvironment(app) === 'production'
+  return isProduction(app)
 }
 
 /** `app.inDev`. */

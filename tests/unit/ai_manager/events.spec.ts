@@ -97,8 +97,12 @@ test.group('AiManager events', () => {
 
     await ai.generateText({ prompt: 'hi', onEvent: rec.onEvent })
 
+    const observedTypes = observed.map((e) => e.type)
+    // The manager observer also receives `cost` from CostTracker; every onEvent event is still observed.
+    assert.notInclude(rec.types(), 'cost')
+    assert.include(observedTypes, 'cost')
     assert.deepEqual(
-      observed.map((e) => e.type),
+      observedTypes.filter((type) => type !== 'cost'),
       rec.types()
     )
   })

@@ -1,5 +1,6 @@
 import { inTest, usingVineJS, aiContainer, containerMake, containerResolving } from '../adonis/index.js'
-import { createQueueFakeAdapter } from '../queue/fake.js'
+import { lucidDatabaseTestUtils as lucidTestUtils } from '../lucid/lucid_resolving.js'
+import { createQueueFakeAdapter, type QueueFakeAdapter } from '../queue/fake.js'
 import { resetAi } from './reset.js'
 
 /**
@@ -15,8 +16,6 @@ import { resetAi } from './reset.js'
  * - `@adonisjs/core` `^7.0.0`.
  */
 
-/** Optional `@adonisjs/lucid`. */
-const LUCID_PACKAGE = '@adonisjs/lucid'
 /** Optional Japa AdonisJS plugin. */
 const JAPA_ADONISJS_PACKAGE = '@japa/plugin-adonisjs'
 /** `@adonisjs/core` test utils (always present with `@adonisjs/core`, still loaded lazily). */
@@ -38,13 +37,7 @@ export interface LucidDatabaseTestUtils {
   withGlobalTransaction?(): Promise<() => Promise<void>>
 }
 
-/** `@adonisjs/queue` `FakeAdapter` (structural; the package is optional). */
-export interface QueueFakeAdapter {
-  /** Inspect dispatched jobs in tests. */
-  readonly jobs?: unknown[]
-  /** Reset recorded jobs. */
-  reset?(): void
-}
+export type { QueueFakeAdapter } from '../queue/fake.js'
 
 /** Options for `resetAiForTest`. */
 export interface ResetAiForTestOptions {
@@ -126,8 +119,9 @@ export async function japaAdonisJsPlugin(app: unknown): Promise<unknown> {
 }
 
 /**
- * `@adonisjs/lucid` `DatabaseTestUtils`. Lazily imports optional `@adonisjs/lucid`; no-op (`undefined`) when the
- * package is missing or no test-utils binding exists.
+ * `@adonisjs/lucid` `DatabaseTestUtils`. Delegates to `adonis-ai-kit/lucid`
+ * (`lucidDatabaseTestUtils` in `src/lucid/lucid_resolving.ts`): lazily imports optional `@adonisjs/lucid`; no-op
+ * (`undefined`) when the package is missing or no test-utils binding exists.
  *
  * Resolves `testUtils` from the container and calls its `db(connectionName?)` macro (registered by `@adonisjs/lucid`
  * via `container.resolving('testUtils', …)`), falling back to a constructed `DatabaseTestUtils`. Does **not** clear
@@ -137,46 +131,7 @@ export async function lucidDatabaseTestUtils(
   app: unknown,
   connectionName?: string
 ): Promise<LucidDatabaseTestUtils | undefined> {
-  // optional `@adonisjs/lucid`; no-op when missing
-  try {
-    const moduleName = LUCID_PACKAGE
-    await import(moduleName)
-  } catch {
-    return undefined
-  }
-
-  // additive no-op `@adonisjs/lucid` `container.resolving('testUtils', …)`; preserves Lucid's own `testUtils.db`.
-  try {
-    containerResolving(app, TEST_UTILS_BINDING, () => {})
-  } catch {
-    // no `resolving` / optional `@adonisjs/core`
-  }
-
-  // registered `testUtils.db` macro (Lucid uses `container.resolving('testUtils', …)`)
-  try {
-    const testUtils = await containerMake(app, TEST_UTILS_BINDING)
-    const db = (testUtils as { db?: (connectionName?: string) => LucidDatabaseTestUtils } | undefined)?.db
-    if (typeof db === 'function') {
-      const bound = db.call(testUtils, connectionName)
-      if (bound) return bound
-    }
-  } catch {
-    // no `testUtils` binding / no `db` macro
-  }
-
-  // `@adonisjs/lucid` `DatabaseTestUtils`, constructed directly when exported
-  try {
-    const moduleName = LUCID_PACKAGE
-    const mod = (await import(moduleName)) as Record<string, unknown> & { default?: Record<string, unknown> }
-    const DatabaseTestUtils = (mod.DatabaseTestUtils ?? mod.default?.DatabaseTestUtils) as
-      | (new (app: unknown, connectionName?: string) => LucidDatabaseTestUtils)
-      | undefined
-    if (typeof DatabaseTestUtils === 'function') return new DatabaseTestUtils(app, connectionName)
-  } catch {
-    // not exported / not constructible
-  }
-
-  return undefined
+  return (await lucidTestUtils(app, connectionName)) as LucidDatabaseTestUtils | undefined
 }
 
 /**
@@ -191,7 +146,7 @@ export async function lucidDatabaseTestUtils(
 export async function queueFakeAdapter(app: unknown): Promise<QueueFakeAdapter | undefined> {
   void app
   try {
-    return (await createQueueFakeAdapter()) as unknown as QueueFakeAdapter
+    return await createQueueFakeAdapter()
   } catch {
     return undefined
   }
@@ -232,7 +187,7 @@ export function registerAiTestingHooks(app: unknown): void {
  */
 export async function resetAiForTest(app: unknown, options: ResetAiForTestOptions = {}): Promise<AiTestResetResult> {
   const result: AiTestResetResult = {}
-  resetAi(app)
+  await resetAi(app)
 
   // wire additive hooks safely (registerAiTestingHooks is a no-op when unavailable)
   try {
@@ -274,7 +229,7 @@ export async function resetAiForTest(app: unknown, options: ResetAiForTestOption
     }
   }
 
-  resetAi(app)
+  await resetAi(app)
   return result
 }
 

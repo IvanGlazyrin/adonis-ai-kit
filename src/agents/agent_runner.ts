@@ -7,6 +7,7 @@ import type { ConversationCallOptions } from '../conversations/types.js'
 import { emitAiEvent, type AiAgentEvent } from '../events/agent_events.js'
 import type { AiEvent, AiObserver } from '../events/types.js'
 import { classifyErrorClass } from '../error_classifier.js'
+import { sanitizeModelTestError } from '../models/test_model.js'
 import type { FallbackEvent, ResolvedModel } from '../models/index.js'
 import type {
   AiDefaults,
@@ -353,14 +354,17 @@ export class AgentRunner {
     }
   }
 
-  private textCallDefaults(baseOpts: GenerateTextOptions): Partial<GenerateTextOptions> {
+  private textCallDefaults(
+    baseOpts: GenerateTextOptions,
+    conversation: ConversationCallOptions | undefined = this.conversationFor(baseOpts)
+  ): Partial<GenerateTextOptions> {
     const schema =
       baseOpts.schema ?? (this.defaultOptions.useManifestSchema ? this.config.outputSchema : undefined)
     return {
       maxSteps: baseOpts.maxSteps ?? this.defaultOptions.maxSteps ?? this.config.stopSteps,
       stopWhen: baseOpts.stopWhen ?? this.defaultOptions.stopWhen,
       schema,
-      conversation: this.conversationFor(baseOpts),
+      conversation,
       approvals: baseOpts.approvals ?? this.defaultOptions.approvals,
       jsonRecovery: baseOpts.jsonRecovery ?? this.defaultOptions.jsonRecovery,
       promptCache: baseOpts.promptCache ?? this.defaultOptions.promptCache,
@@ -373,11 +377,24 @@ export class AgentRunner {
 
   /**
    * The call's conversation merged over this runner's scoped defaults, so a scoped `owner` survives a call that only
-   * passes `conversation.id`. Returns `undefined` when no conversation id is known (an owner-only default is not a
-   * conversation by itself) and throws `E_AI_INVALID_ARGUMENT` when an id has no owner.
+   * passes `conversation.id`. Precedence: scoped manager defaults, then runner defaults, then the call. Returns
+   * `undefined` when no conversation id is known (an owner-only default is not a conversation by itself) and throws
+   * `E_AI_INVALID_ARGUMENT` when an id has no owner.
    */
   private conversationFor(options: GenerateTextOptions): ConversationCallOptions | undefined {
-    return forwardableConversation(mergeConversationDefaults(this.defaultOptions.conversation, options.conversation))
+    let scoped: Partial<ConversationCallOptions> | undefined
+    try {
+      // `ScopedAiManager` / `ai.withDefaults` store `{ owner }` here; a throwing getDefaults must not break a run.
+      scoped = this.manager.getDefaults?.()?.conversation
+    } catch {
+      scoped = undefined
+    }
+    return forwardableConversation(
+      mergeConversationDefaults(
+        scoped,
+        mergeConversationDefaults(this.defaultOptions.conversation, options.conversation)
+      )
+    )
   }
 
   /**
@@ -416,7 +433,7 @@ export class AgentRunner {
     try {
       const result = (await this.manager.generateText({
         ...baseOpts,
-        ...this.textCallDefaults(baseOpts),
+        ...this.textCallDefaults(baseOpts, conversation),
         ...shared,
         onEvent,
         tools,
@@ -576,7 +593,7 @@ export class AgentRunner {
       type: 'agent:failed',
       ...base,
       errorClass: classifyErrorClass(err),
-      message: err instanceof Error ? err.message : String(err),
+      message: sanitizeModelTestError(err instanceof Error ? err.message : String(err)),
       durationMs,
     })
   }

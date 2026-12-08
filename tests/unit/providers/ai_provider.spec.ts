@@ -10,8 +10,7 @@ test('provider exposes AdonisJS lifecycle hooks', ({ assert }) => {
   assert.isFunction(provider.shutdown)
 })
 
-test('start registers app.terminating once and never registers routes', async ({ assert }) => {
-  const terminatingCallbacks: unknown[] = []
+test('start registers app.terminating once and never registers routes', async ({ assert }) => {  const terminatingCallbacks: unknown[] = []
   const routerCalls: unknown[] = []
   const app = {
     getMode: () => 'run',
@@ -145,4 +144,33 @@ test('register preserves singleton ai, app.config, logger/emitter, emitterObserv
   assert.isDefined(manager)
   assert.include(madeKeys, 'logger')
   assert.include(madeKeys, 'emitter')
+})
+
+test('start never registers transmit routes; boot owns the explicit opt-in and warmup skips', async ({ assert }) => {
+  const made: string[] = []
+  const app = {
+    getMode: () => 'run',
+    terminating: () => {},
+    container: {
+      make: async (key: string) => {
+        made.push(key)
+        return { registerRoutes: () => { made.push('routes') } }
+      },
+    },
+  } as any
+
+  const provider = new AiProvider(app, { transmit: { registerRoutes: true } })
+  provider.registerAiJobs = async () => {}
+  await provider.start()
+  assert.notInclude(made, 'transmit')
+
+  made.length = 0
+  await provider.boot()
+  assert.include(made, 'transmit')
+  assert.include(made, 'routes')
+
+  made.length = 0
+  const warmupApp = { ...app, getMode: () => 'warmup' }
+  await new AiProvider(warmupApp, { transmit: { registerRoutes: true } }).boot()
+  assert.notInclude(made, 'transmit')
 })

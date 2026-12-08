@@ -299,8 +299,10 @@ export function bindAi(app: unknown, ai: unknown): Promise<void> {
     let original: { ok: boolean; value?: unknown } = { ok: false }
     if (hadBinding && typeof container.make === 'function') {
       try {
-        // Resolve original BEFORE adding our bindValue override.
-        original = { ok: true, value: await container.make(AI_CONTAINER_KEY) }
+        // Resolve original BEFORE adding our bindValue override. An `undefined` value is not restorable:
+        // rebinding `'ai'` to `undefined` would break `make('ai')` for the container owner.
+        const value = await container.make(AI_CONTAINER_KEY)
+        original = value === undefined ? { ok: false } : { ok: true, value }
       } catch {
         original = { ok: false }
       }

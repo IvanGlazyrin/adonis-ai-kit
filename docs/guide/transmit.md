@@ -154,13 +154,14 @@ export async function registerAiTransmitRoutes(
 - checks `app.getMode() === 'warmup'`;
 - no-op when `@adonisjs/transmit` is missing;
 - no-op when `transmit` / `transmit.registerRoutes` is missing;
-- resolves `app.container.make('transmit')` and `app.container.make('router')`;
+- resolves only `app.container.make('transmit')` (the router was passed when `@adonisjs/transmit` constructed its adapter);
 - calls `transmit.registerRoutes(routeHandlerModifier)`, or `transmit.registerRoutes()` when no modifier is given;
 - never calls `transmit.registerRoutes(app.container.make('router'))`.
 
 Provider `transmit.registerRoutes` option name vs `@adonisjs/transmit` method name: kit's provider option
-`registerRoutes === true` causes kit to call `registerAiTransmitRoutes`; apps can leave it `false` and register routes
-themselves in `start/routes`. `routeHandlerModifier` is forwarded when kit registers.
+`registerRoutes === true` causes kit to call `registerAiTransmitRoutes` from `boot()` (never `start()`, which stays
+route-free); apps can leave it `false` and register routes themselves in `start/routes`. `routeHandlerModifier` is
+forwarded when kit registers.
 
 ## `start/transmit`
 

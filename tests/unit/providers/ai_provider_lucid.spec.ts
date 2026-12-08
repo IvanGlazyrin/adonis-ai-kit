@@ -58,4 +58,29 @@ test.group('AiProvider auto-wires conversations.durable / store=lucid', () => {
     const ai = (await (bindings.get('ai') as () => Promise<AiManager>)()) as AiManager
     assert.isFalse(ai.conversations.store.durable)
   })
+
+  test('warmup resolving ai skips wireLucidConversations: no lucid.db access', async ({ assert }) => {
+    const made: string[] = []
+    const bindings = new Map<string, unknown>()
+    const app: any = {
+      getMode: () => 'warmup',
+      config: {
+        get: (key: string, fallback?: unknown) =>
+          key === 'ai' ? { default: 'main', providers, conversations: { store: 'lucid' } } : fallback,
+      },
+      container: {
+        singleton: (key: string, factory: () => Promise<unknown>) => bindings.set(key, factory),
+        make: async (key: string) => {
+          made.push(key)
+          return {}
+        },
+        hasBinding: () => true,
+      },
+    }
+    new AiProvider(app).register()
+    const ai = (await (bindings.get('ai') as () => Promise<AiManager>)()) as AiManager
+    assert.isDefined(ai)
+    // Only the manager's own services are resolved; `lucid.db` is never touched in warmup.
+    assert.deepEqual(made, ['logger', 'emitter'])
+  })
 })

@@ -25,7 +25,7 @@ test.group('testing: withFakeAi', () => {
     })
 
     assert.equal(result, 42)
-    assert.deepEqual(events, ['bind:ai', 'fn', 'restore:ai'])
+    assert.deepEqual(events, ['bind:ai', 'fn', 'restore:ai', 'restoreAll'])
   })
 
   test('withFakeAi restores in finally on throw', async ({ assert }) => {

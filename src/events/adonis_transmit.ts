@@ -8,7 +8,7 @@ export const ADONIS_TRANSMIT_PACKAGE = '@adonisjs/transmit'
 /** Container binding registered by `@adonisjs/transmit/transmit_provider`. */
 export const TRANSMIT_BINDING = 'transmit'
 
-/** Router binding used by `@adonisjs/transmit` when it constructs `TransmitAdonisAdapter`. */
+/** Router binding used by `@adonisjs/transmit` when it constructs `TransmitAdonisAdapter` (informational; not resolved here). */
 export const ROUTER_BINDING = 'router'
 
 /** Default channel used when `adonisTransmitObserver` is enabled without a `channelFor`. */
@@ -137,7 +137,7 @@ export function composeAiObservers(...observers: Array<AiObserver | AiObserver[]
 /**
  * Register `@adonisjs/transmit` routes (`GET __transmit/events`, `POST __transmit/subscribe`, `POST __transmit/unsubscribe`).
  *
- * - `app.container.make('transmit')`, `app.container.make('router')`.
+ * - `app.container.make('transmit')`.
  * - `transmit.registerRoutes(routeHandlerModifier?)`; `routeHandlerModifier` receives one `Route`, applied to all 3.
  * - **The first argument is a route modifier, not a router**; the router was passed at `TransmitAdonisAdapter` construction.
  * - No-op in `warmup`, when optional `@adonisjs/transmit` is missing, or when `transmit` / `registerRoutes` is missing.
@@ -160,14 +160,8 @@ export async function registerAiTransmitRoutes(
   const registerRoutes = (transmit as Partial<TransmitAdonisAdapter> | null | undefined)?.registerRoutes
   if (typeof registerRoutes !== 'function') return
 
-  // `@adonisjs/transmit` provider passes the router at construction. Resolve `router` for parity/warmup safety;
-  // `registerRoutes` itself takes only an optional route modifier.
-  try {
-    await containerMake(app, ROUTER_BINDING)
-  } catch {
-    return
-  }
-
+  // `@adonisjs/transmit` passed the router at `TransmitAdonisAdapter` construction; `registerRoutes` takes only an
+  // optional route modifier, so no `router` binding is resolved here.
   if (routeHandlerModifier) {
     registerRoutes.call(transmit, routeHandlerModifier)
   } else {

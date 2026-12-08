@@ -173,6 +173,7 @@ export class AiManager {
         logger: this.logger,
         sink: config.budget?.sink,
         maxRecords: config.budget?.maxRecords,
+        observer: this.observer,
       })
     this.toolRegistry = toolRegistry ?? new ToolRegistry({ logger: this.logger })
     this.confirmation = confirmation ?? new ConfirmationService({ logger: this.logger })
