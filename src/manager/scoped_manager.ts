@@ -7,6 +7,7 @@ import type { ModelsDevSource } from '../catalog/source.js'
 import type { CircuitBreaker } from '../circuit_breaker.js'
 import type { Conversations } from '../conversations/conversations.js'
 import type { ConversationCallOptions } from '../conversations/types.js'
+import { AiException } from '../errors.js'
 import type { AiEvent, AiObserver } from '../events/types.js'
 import type { ConfirmationService } from '../guard/confirmation.js'
 import type { ToolRegistry } from '../guard/registry.js'
@@ -121,6 +122,25 @@ export function mergeConversationDefaults(
 ): Partial<ConversationCallOptions> | undefined {
   if (!base && !override) return undefined
   return { ...base, ...override }
+}
+
+/**
+ * Narrows a merged conversation default to a callable conversation.
+ *
+ * - No `id`: an owner-only default is not a conversation, so it is dropped (`undefined`). The owner stays in
+ *   `ScopedAiManager.getDefaults()` and is attached once a call supplies `conversation.id`.
+ * - `id` without `owner`: invalid; throws `E_AI_INVALID_ARGUMENT` here instead of failing later inside
+ *   `Conversations`, which requires a non-blank owner.
+ */
+export function forwardableConversation(
+  conversation: Partial<ConversationCallOptions> | undefined
+): ConversationCallOptions | undefined {
+  if (!conversation?.id) return undefined
+  const { id, owner } = conversation
+  if (typeof owner !== 'string' || owner.trim() === '') {
+    throw new AiException('conversation.owner is required when conversation.id is set', 'E_AI_INVALID_ARGUMENT')
+  }
+  return { ...conversation, id, owner }
 }
 
 /** Merges outer `AiDefaults` with inner overrides or call options. */
@@ -257,7 +277,7 @@ export class ScopedAiManager {
   generateText<T>(options: GenerateTextOptions<T> & { schema: z.ZodType<T> }): Promise<GenerateTextResult<T>>
   generateText(options: GenerateTextOptions): Promise<GenerateTextResult>
   generateText<T = unknown>(options: GenerateTextOptions<T>): Promise<GenerateTextResult<T>> {
-    return this.root.generateText(mergeAiDefaults(this.defaults, options) as GenerateTextOptions) as Promise<
+    return this.root.generateText(this.mergedCallOptions(options) as GenerateTextOptions) as Promise<
       GenerateTextResult<T>
     >
   }
@@ -273,14 +293,22 @@ export class ScopedAiManager {
   streamText<T>(options: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
   streamText(options: StreamTextOptions): Promise<StreamTextResult>
   streamText<T = unknown>(options: StreamTextOptions<T>): Promise<StreamTextResult<T>> {
-    return this.root.streamText(mergeAiDefaults(this.defaults, options) as StreamTextOptions) as Promise<
+    return this.root.streamText(this.mergedCallOptions(options) as StreamTextOptions) as Promise<
       StreamTextResult<T>
     >
   }
 
   generateObject<T>(options: GenerateObjectOptions<T>): Promise<GenerateObjectResult<T>> {
+    return this.root.generateObject(this.mergedCallOptions(options) as GenerateObjectOptions<T>)
+  }
+
+  /**
+   * Merges this scope's defaults with a call's options, then narrows the conversation:
+   * an owner-only default is not forwarded, and an id without an owner fails fast.
+   */
+  private mergedCallOptions<T extends AiDefaults>(options: T): T {
     const merged = mergeAiDefaults(this.defaults, options)
-    return this.root.generateObject(merged as GenerateObjectOptions<T>)
+    return Object.assign(merged, { conversation: forwardableConversation(merged.conversation) })
   }
 
   chat(): ChatBuilder {

@@ -44,7 +44,9 @@ export interface ScopedAiMiddlewareOptions<User = AuthUserLike> {
   resolveManager?: (ctx: AuthContextLike<User>) => RootAiManager | Promise<RootAiManager>
   /**
    * Optional per-user model chain (BYOK), for example `selectLlmChainForUser(userId, { service })` or
-   * `userModelResolver(service)(userId)`. `null` keeps the configured/env fallback; `[]` is a configuration error.
+   * `userModelResolver(service)(userId)`. Only called when a user is authenticated. `null` keeps the
+   * configured/env fallback; `[]` is a configuration error. A non-empty chain takes precedence over
+   * `defaults.models`; an explicit call `models` still wins.
    */
   resolveModels?: (
     ctx: AuthContextLike<User>,
@@ -62,6 +64,7 @@ export interface ScopedAiContextLike<User = AuthUserLike> extends AuthContextLik
 /**
  * Binds a per-request `ScopedAiManager` on `ctx.containerResolver` with the authenticated owner and optional
  * defaults/BYOK models. Register it after `@adonisjs/auth/initialize_auth_middleware` (or a silent variant).
+ * Running it twice in one request is a no-op: an already scoped `'ai'` binding is kept.
  *
  * ```ts
  * router.use([() => import('#middleware/ai_scope_middleware')])
@@ -82,9 +85,15 @@ export class ScopedAiMiddleware<User = AuthUserLike> {
       return
     }
 
-    const root = this.options.resolveManager
+    const resolved = this.options.resolveManager
       ? await this.options.resolveManager(ctx)
       : ((await resolver.make('ai')) as RootAiManager)
+    // Nested/repeated middleware: the request is already scoped. Keep the existing binding (run it once).
+    if (resolved instanceof ScopedAiManager) {
+      await next()
+      return
+    }
+    const root = resolved
 
     const user = await authUser(ctx)
     const owner = this.options.owner
@@ -96,7 +105,9 @@ export class ScopedAiMiddleware<User = AuthUserLike> {
         ? await this.options.defaults(ctx, user)
         : (this.options.defaults ?? {})
 
-    const models = this.options.resolveModels ? await this.options.resolveModels(ctx, user) : undefined
+    // BYOK is per user: a guest request (initialize_auth_middleware sets ctx.auth, but no user) skips it.
+    const models =
+      user && this.options.resolveModels ? await this.options.resolveModels(ctx, user) : undefined
     if (models && models.length === 0 && this.options.failOnEmptyModels !== false) {
       throw new AiException(NO_ENABLED_MODELS_MESSAGE, 'E_AI_NO_ENABLED_KEYS')
     }
@@ -106,9 +117,10 @@ export class ScopedAiMiddleware<User = AuthUserLike> {
       owner ? { owner } : undefined,
       configured.conversation
     )
+    // The per-user BYOK chain is authoritative over `defaults.models`; explicit call `models` still wins later.
     const scoped = new ScopedAiManager(root, {}).withDefaults({
-      ...(models && models.length > 0 ? { models } : {}),
       ...configured,
+      ...(models && models.length > 0 ? { models } : {}),
       ...(conversation ? { conversation } : {}),
     })
 

@@ -143,11 +143,16 @@ Behaviour:
   fields: `id`, `userId`, `$primaryKeyValue`, `getUserId()`; organization fields: `orgId`, `organizationId`,
   `tenantId`, `org.id`.
 - **No auth** - `ctx.auth` is absent when the middleware did not run: the middleware is a no-op and calls `next()`.
+  When auth middleware runs on a guest request, `ctx.auth` exists but there is no user: defaults are still bound,
+  but BYOK `resolveModels` is skipped.
 - **Defaults only** - the middleware calls `ScopedAiManager.withDefaults({ conversation: { owner }, ... })`.
   Explicit call `provider` / `model` / `models` always win (`mergeAiDefaults` precedence). An `owner` default is
-  kept when the call supplies only `conversation.id`, and an explicit call owner wins.
+  kept when the call supplies only `conversation.id`, and an explicit call owner wins. An owner-only default is
+  never forwarded as a conversation: a plain call stays plain, and the owner is attached once the call supplies
+  `conversation.id`.
 - **Per request** - the binding lives on `ctx.containerResolver` (isolated from the root container); the key is
-  `'ai'` and can be changed with `key`.
+  `'ai'` and can be changed with `key`. Running the middleware twice in one request is a no-op: the already scoped
+  binding is kept.
 
 ## 3. BYOK: per-user providers and models
 
@@ -191,14 +196,16 @@ Contracts:
   - non-empty - the ordered chain.
 - Every entry gets `credentialKey: key:<provider id>` (`credentialKey(id)`), so `breakerKeyFor` keys the circuit
   breaker per credential, not just per `provider/model`.
-- Disabled providers, blank keys and providers without models are skipped. `api_key` is only copied to
-  `ResolvedModel.apiKey`.
+- Disabled providers, blank keys and providers without models are skipped. `is_enabled` / `is_default` /
+  `is_favorite` accept `true`/`false`, `0`/`1` and `'0'`/`'1'` (MySQL/SQLite); an invalid `priority` is `0`, never
+  `NaN`. `api_key` is only copied to `ResolvedModel.apiKey`.
 
 Wire it into the middleware:
 
 ```ts
 new ScopedAiMiddleware({
   resolveModels: async (ctx, user) => {
+    if (!user) return null
     const service = await ctx.containerResolver.make('ai.userModels')
     return selectLlmChainForUser(user.id, { service })
   },
@@ -213,15 +220,15 @@ new ScopedAiMiddleware({
 
 BYOK models are scoped `models`:
 
-- `models` (BYOK) take precedence over `defaultModels` and `provider` / `model`.
+- `models` (BYOK) take precedence over `defaults.models`, `defaultModels` and `provider` / `model`; an explicit call `models` still wins.
 - `languageModels` (`LanguageModelFactory` or a fake) builds the SDK model for each entry.
 - `resolver: 'catalog'` (or a `ModelResolver`) resolves string references for entries without a BYOK model.
 - `CredentialKey` is never forwarded to the AI SDK.
 
 ### Secret hygiene
 
-- `providerSecret(value)` always returns `'[redacted]'` (kit `redactSecret`).
-- `serializeUserLlmProvider(row)` masks `api_key` with kit `serializeAs`; never log a raw provider row.
+- `providerSecret(value)` returns `'[redacted]'` for a set key (kit `redactSecret`) and `''` when unset.
+- `serializeUserLlmProvider(row)` masks `api_key` with kit `serializeAs` (`undefined` when the provider has no key); never log a raw provider row.
 - `sanitizeModelTestError(message, extraSecrets)` redacts keys from `ai.testModel` errors.
 - `approvals`, `approvals.mode`, `approvals.secret` (`ApprovalSecret`) are unchanged.
 - `app.usingVineJS` and the `@adonisjs/lucid` `unique` / `exists` VineJS rules are left intact.

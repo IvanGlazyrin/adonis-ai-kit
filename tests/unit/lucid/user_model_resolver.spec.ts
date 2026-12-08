@@ -70,6 +70,7 @@ const PROVIDERS: UserLlmRow[] = [
   { id: 5, user_id: 11, provider_catalog_id: 'openai', api_key: 'sk-disabled-user', is_enabled: false },
   { id: 6, user_id: 12, provider_catalog_id: 'openai', api_key: null, is_enabled: true },
   { id: 7, user_id: 13, provider_catalog_id: 'openai', api_key: 'sk-no-models', is_enabled: true },
+  { id: 8, user_id: 14, provider_catalog_id: 'openai', api_key: 'sk-mysql-disabled', is_enabled: 0, priority: 'not-a-number' },
 ]
 
 const MODELS: UserLlmRow[] = [
@@ -77,6 +78,7 @@ const MODELS: UserLlmRow[] = [
   { id: 2, user_llm_provider_id: 1, model_catalog_id: 'gpt-4o-mini', is_default: true },
   { id: 3, user_llm_provider_id: 2, model_catalog_id: 'claude-sonnet', is_default: false },
   { id: 4, user_llm_provider_id: 3, model_catalog_id: 'llama', is_default: true },
+  { id: 5, user_llm_provider_id: 8, model_catalog_id: 'gpt-4o', is_default: true },
 ]
 
 test.group('BYOK user providers', () => {
@@ -109,17 +111,27 @@ test.group('BYOK user providers', () => {
     })
     assert.equal(userLlmProviderFromRow({ id: 'p1', providerCatalogId: 'groq' }).providerCatalogId, 'groq')
 
+    // MySQL/SQLite booleans are 0/1 (or strings); they must not be treated as enabled.
+    assert.isFalse(userLlmProviderFromRow({ id: 1, is_enabled: 0 }).isEnabled)
+    assert.isFalse(userLlmProviderFromRow({ id: 1, is_enabled: '0' }).isEnabled)
+    assert.isTrue(userLlmProviderFromRow({ id: 1, is_enabled: 1 }).isEnabled)
+    assert.isTrue(userLlmProviderFromRow({ id: 1, is_enabled: '1' }).isEnabled)
+    assert.isTrue(userLlmProviderFromRow({ id: 1 }).isEnabled) // explicit default
+    assert.equal(userLlmProviderFromRow({ id: 1, priority: 'not-a-number' }).priority, 0)
+
     const model = userLlmModelFromRow({
       id: 1,
       user_llm_provider_id: 2,
       model_catalog_id: 'gpt-4o',
-      is_favorite: true,
+      is_favorite: 1,
       favorite_order: 4,
     })
     assert.equal(model.userLlmProviderId, 2)
     assert.equal(model.modelCatalogId, 'gpt-4o')
     assert.isTrue(model.isFavorite)
     assert.equal(model.favoriteOrder, 4)
+    assert.isTrue(userLlmModelFromRow({ id: 2, user_llm_provider_id: 2, is_default: '1' }).isDefault)
+    assert.isNull(userLlmModelFromRow({ id: 2, user_llm_provider_id: 2, favorite_order: 'x' }).favoriteOrder)
   })
 
   test('providerApiKey ignores blank keys; providerSecret masks', ({ assert }) => {
@@ -141,6 +153,16 @@ test.group('BYOK user providers', () => {
     })
     assert.equal(serialized.api_key, '[redacted]')
     assert.notInclude(JSON.stringify(serialized), 'sk-super-secret')
+
+    // A provider without a key serializes it as undefined, not an empty string.
+    const noKey = serializeUserLlmProvider({
+      id: 2,
+      providerCatalogId: 'openai',
+      isEnabled: true,
+      isDefault: false,
+      priority: 0,
+    })
+    assert.isUndefined(noKey.api_key)
   })
 
   test('credentialKey is key:<id> and drives breakerKeyFor', ({ assert }) => {
@@ -187,6 +209,7 @@ test.group('DbLlmConfigService', () => {
     assert.deepEqual(await service.chainForUser(11), []) // only a disabled provider
     assert.deepEqual(await service.chainForUser(12), []) // enabled but no api key
     assert.deepEqual(await service.chainForUser(13), []) // key but no models
+    assert.deepEqual(await service.chainForUser(14), []) // is_enabled = 0 (MySQL/SQLite boolean)
   })
 
   test('accepts a lazy database factory and custom tables', async ({ assert }) => {

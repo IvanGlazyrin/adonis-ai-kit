@@ -20,7 +20,7 @@ import type {
   StreamTextResult,
 } from '../types.js'
 import { AiException } from '../errors.js'
-import { combineSignals, composeEventHandlers, composeFallbackHandlers, mergeConversationDefaults } from '../manager/scoped_manager.js'
+import { combineSignals, composeEventHandlers, composeFallbackHandlers, forwardableConversation, mergeConversationDefaults } from '../manager/scoped_manager.js'
 import { composeOnDemandPrompt, type AgentPromptConfig } from './loader.js'
 import type { ToolPermission } from './manifest.js'
 import { createLoadSkillTool, LOAD_SKILL_TOOL } from './skill_tool.js'
@@ -373,12 +373,11 @@ export class AgentRunner {
 
   /**
    * The call's conversation merged over this runner's scoped defaults, so a scoped `owner` survives a call that only
-   * passes `conversation.id`. Returns `undefined` when no conversation id is known: an owner-only default is not a
-   * conversation by itself.
+   * passes `conversation.id`. Returns `undefined` when no conversation id is known (an owner-only default is not a
+   * conversation by itself) and throws `E_AI_INVALID_ARGUMENT` when an id has no owner.
    */
   private conversationFor(options: GenerateTextOptions): ConversationCallOptions | undefined {
-    const merged = mergeConversationDefaults(this.defaultOptions.conversation, options.conversation)
-    return merged?.id ? (merged as ConversationCallOptions) : undefined
+    return forwardableConversation(mergeConversationDefaults(this.defaultOptions.conversation, options.conversation))
   }
 
   /**

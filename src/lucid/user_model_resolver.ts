@@ -135,7 +135,7 @@ export class DbLlmConfigService {
     if (providers.length === 0) return null
 
     const usable = providers.filter(
-      (provider) => provider.isEnabled !== false && providerApiKey(provider) !== undefined
+      (provider) => provider.isEnabled === true && providerApiKey(provider) !== undefined
     )
     if (usable.length === 0) return []
 

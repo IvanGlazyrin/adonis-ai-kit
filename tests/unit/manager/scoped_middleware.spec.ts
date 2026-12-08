@@ -5,27 +5,37 @@ import {
   type ScopedAiContextLike,
 } from '../../../src/adonis/index.js'
 import { AiException } from '../../../src/errors.js'
-import { mergeAiDefaults, ScopedAiManager, type RootAiManager } from '../../../src/manager/scoped_manager.js'
-import type { AiDefaults, GenerateTextOptions } from '../../../src/types.js'
+import {
+  forwardableConversation,
+  mergeAiDefaults,
+  ScopedAiManager,
+  type RootAiManager,
+} from '../../../src/manager/scoped_manager.js'
+import type { AiDefaults, GenerateTextOptions, StreamTextOptions } from '../../../src/types.js'
 
 function fakeRoot() {
   const calls: GenerateTextOptions[] = []
+  const streamCalls: StreamTextOptions[] = []
   const root = {
     generateText: async (options: GenerateTextOptions) => {
       calls.push(options)
       return { text: 'ok' } as never
     },
+    streamText: async (options: StreamTextOptions) => {
+      streamCalls.push(options)
+      return { textStream: [] } as never
+    },
   } as unknown as RootAiManager
-  return { root, calls }
+  return { root, calls, streamCalls }
 }
 
 async function realContext(auth?: unknown) {
   const { Container } = await import('@adonisjs/fold')
   const container = new Container()
-  const { root, calls } = fakeRoot()
+  const { root, calls, streamCalls } = fakeRoot()
   container.bindValue('ai', root)
   const ctx: ScopedAiContextLike = { containerResolver: container.createResolver(), auth: auth as never }
-  return { container, ctx, root, calls }
+  return { container, ctx, root, calls, streamCalls }
 }
 
 test.group('ScopedAiMiddleware', () => {
@@ -145,6 +155,57 @@ test.group('ScopedAiMiddleware', () => {
     const scoped = (await ctx2.containerResolver!.make('ai')) as ScopedAiManager
     assert.isUndefined(scoped.getDefaults().models)
   })
+
+  test('BYOK models take precedence over defaults.models (call models still win)', async ({ assert }) => {
+    const appModels = [{ providerID: 'openai', modelID: 'app-default' }]
+    const byok = [{ providerID: 'anthropic', modelID: 'user-model', credentialKey: 'key:1' }]
+    const { ctx, calls } = await realContext({ user: { id: 3 } })
+    await new ScopedAiMiddleware({ defaults: { models: appModels }, resolveModels: () => byok }).handle(ctx, () => {})
+    const scoped = (await ctx.containerResolver!.make('ai')) as ScopedAiManager
+    assert.deepEqual(scoped.getDefaults().models, byok)
+
+    const callModels = [{ providerID: 'groq', modelID: 'llama' }]
+    await scoped.generateText({ prompt: 'hi', models: callModels })
+    assert.deepEqual(calls[0].models, callModels)
+  })
+
+  test('does not call resolveModels for a guest (ctx.auth set, no user)', async ({ assert }) => {
+    let called = 0
+    const { ctx } = await realContext({})
+    await new ScopedAiMiddleware({
+      resolveModels: () => {
+        called++
+        return null
+      },
+    }).handle(ctx, () => {})
+    assert.equal(called, 0)
+    const scoped = (await ctx.containerResolver!.make('ai')) as ScopedAiManager
+    assert.isUndefined(scoped.getDefaults().models)
+  })
+
+  test('an owner-only conversation default is never forwarded as a conversation', async ({ assert }) => {
+    const { ctx, calls, streamCalls } = await realContext({ user: { id: 1 } })
+    await new ScopedAiMiddleware().handle(ctx, () => {})
+    const scoped = (await ctx.containerResolver!.make('ai')) as ScopedAiManager
+
+    await scoped.generateText({ prompt: 'hi' })
+    await scoped.streamText({ prompt: 'hi' })
+    assert.isUndefined(calls[0].conversation)
+    assert.isUndefined(streamCalls[0].conversation)
+    // The owner stays available for a call that supplies the conversation id.
+    assert.deepEqual(scoped.getDefaults().conversation, { owner: 'user:1' })
+    await scoped.generateText({ prompt: 'hi', conversation: { id: 'c1' } as never })
+    assert.deepEqual(calls[1].conversation, { id: 'c1', owner: 'user:1' })
+  })
+
+  test('nested/repeated middleware keeps the already scoped binding', async ({ assert }) => {
+    const { ctx } = await realContext({ user: { id: 1 } })
+    const middleware = new ScopedAiMiddleware()
+    await middleware.handle(ctx, () => {})
+    const first = await ctx.containerResolver!.make('ai')
+    await middleware.handle(ctx, () => {})
+    assert.strictEqual(await ctx.containerResolver!.make('ai'), first)
+  })
 })
 
 test.group('mergeAiDefaults conversation', () => {
@@ -170,5 +231,17 @@ test.group('mergeAiDefaults conversation', () => {
     assert.isUndefined(merged.provider)
     assert.isUndefined(merged.model)
     assert.deepEqual(merged.models, [{ providerID: 'groq', modelID: 'llama' }])
+  })
+
+  test('forwardableConversation drops owner-only defaults and validates id/owner', ({ assert }) => {
+    assert.isUndefined(forwardableConversation({ owner: 'user:1' }))
+    assert.isUndefined(forwardableConversation(undefined))
+    assert.deepEqual(forwardableConversation({ id: 'c1', owner: 'user:1' }), { id: 'c1', owner: 'user:1' })
+    assert.throws(
+      () => forwardableConversation({ id: 'c1' }),
+      AiException,
+      'conversation.owner is required when conversation.id is set'
+    )
+    assert.throws(() => forwardableConversation({ id: 'c1', owner: '  ' }), AiException)
   })
 })

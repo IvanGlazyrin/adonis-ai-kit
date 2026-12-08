@@ -75,6 +75,26 @@ function rowId(value: unknown): string | number | undefined {
   return undefined
 }
 
+/** Coerce DB booleans (MySQL/SQLite `0`/`1`, `'0'`/`'1'`, `'true'`/`'false'`) with an explicit fallback. */
+function rowBool(value: unknown, fallback: boolean): boolean {
+  if (value === true || value === 1 || value === '1' || value === 'true') return true
+  if (value === false || value === 0 || value === '0' || value === 'false') return false
+  return fallback
+}
+
+/** Coerce to a finite number, or `fallback`. Never `NaN`. */
+function rowNumber(value: unknown, fallback: number): number {
+  const num = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(num) ? num : fallback
+}
+
+/** Coerce to a finite number or `null`. Never `NaN`. */
+function rowOptionalNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const num = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(num) ? num : null
+}
+
 /** Normalize a `user_llm_providers` row (snake_case DB columns or camelCase object). */
 export function userLlmProviderFromRow(row: UserLlmRow): UserLlmProvider {
   const id = rowId(row.id)
@@ -85,9 +105,9 @@ export function userLlmProviderFromRow(row: UserLlmRow): UserLlmProvider {
     userId: rowId(pick(row, 'user_id', 'userId')),
     providerCatalogId: providerCatalogId === undefined || providerCatalogId === null ? '' : String(providerCatalogId),
     apiKey: pick<string>(row, 'api_key', 'apiKey') ?? null,
-    isEnabled: pick<boolean>(row, 'is_enabled', 'isEnabled') ?? true,
-    isDefault: pick<boolean>(row, 'is_default', 'isDefault') ?? false,
-    priority: Number(pick(row, 'priority', 'priority') ?? 0),
+    isEnabled: rowBool(pick(row, 'is_enabled', 'isEnabled'), true),
+    isDefault: rowBool(pick(row, 'is_default', 'isDefault'), false),
+    priority: rowNumber(pick(row, 'priority', 'priority'), 0),
     createdAt: pick<Date | string>(row, 'created_at', 'createdAt') ?? null,
     updatedAt: pick<Date | string>(row, 'updated_at', 'updatedAt') ?? null,
   }
@@ -104,9 +124,9 @@ export function userLlmModelFromRow(row: UserLlmRow): UserLlmModel {
     id,
     userLlmProviderId: providerId,
     modelCatalogId: modelCatalogId === undefined || modelCatalogId === null ? '' : String(modelCatalogId),
-    isDefault: pick<boolean>(row, 'is_default', 'isDefault') ?? false,
-    isFavorite: pick<boolean>(row, 'is_favorite', 'isFavorite') ?? false,
-    favoriteOrder: pick<number>(row, 'favorite_order', 'favoriteOrder') ?? null,
+    isDefault: rowBool(pick(row, 'is_default', 'isDefault'), false),
+    isFavorite: rowBool(pick(row, 'is_favorite', 'isFavorite'), false),
+    favoriteOrder: rowOptionalNumber(pick(row, 'favorite_order', 'favoriteOrder')),
     createdAt: pick<Date | string>(row, 'created_at', 'createdAt') ?? null,
     updatedAt: pick<Date | string>(row, 'updated_at', 'updatedAt') ?? null,
   }
@@ -119,7 +139,7 @@ export function providerApiKey(provider: Pick<UserLlmProvider, 'apiKey'> | null 
 }
 
 /**
- * Masked provider secret for logs/output: always `'[redacted]'` (reuses the kit `redactSecret`).
+ * Masked provider secret for logs/output: `''` when unset, otherwise `'[redacted]'` (kit `redactSecret`).
  * Never returns the key, even when `value` is a `@poppinss/utils` `Secret` or an `ApprovalSecret`.
  */
 export function providerSecret(value?: unknown): string {
@@ -128,7 +148,7 @@ export function providerSecret(value?: unknown): string {
 
 /**
  * JSON-safe provider row for logs/UI: the API key is masked by `serializeAs` (and explicitly by
- * `providerSecret`). Never leaks `api_key`.
+ * `providerSecret`) and stays `undefined` when the provider has no key. Never leaks `api_key`.
  */
 export function serializeUserLlmProvider(provider: UserLlmProvider): Record<string, unknown> {
   const serialized = serializeAs({
@@ -142,7 +162,7 @@ export function serializeUserLlmProvider(provider: UserLlmProvider): Record<stri
     created_at: provider.createdAt,
     updated_at: provider.updatedAt,
   }) as Record<string, unknown>
-  // Belt and braces: the `api_key` name is already redacted by `serializeAs`.
-  if ('api_key' in serialized) serialized.api_key = providerSecret(provider.apiKey)
+  // Belt and braces: the `api_key` name is already redacted by `serializeAs`; a missing key stays undefined.
+  serialized.api_key = providerApiKey(provider) === undefined ? undefined : providerSecret(provider.apiKey)
   return serialized
 }
