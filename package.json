@@ -134,6 +134,7 @@
   },
   "homepage": "https://ivanglazyrin.github.io/adonis-ai-kit/",
   "peerDependencies": {
+    "@adonisjs/auth": "^10.0.0",
     "@adonisjs/core": "^7.0.0",
     "@adonisjs/env": "^7.0.0",
     "@adonisjs/lucid": "^22.0.0",
@@ -201,6 +202,9 @@
     "access": "public"
   },
   "peerDependenciesMeta": {
+    "@adonisjs/auth": {
+      "optional": true
+    },
     "@adonisjs/env": {
       "optional": true
     },

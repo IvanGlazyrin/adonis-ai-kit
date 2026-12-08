@@ -6,6 +6,7 @@ import type { ModelCatalogEntry } from '../catalog/models_dev.js'
 import type { ModelsDevSource } from '../catalog/source.js'
 import type { CircuitBreaker } from '../circuit_breaker.js'
 import type { Conversations } from '../conversations/conversations.js'
+import type { ConversationCallOptions } from '../conversations/types.js'
 import type { AiEvent, AiObserver } from '../events/types.js'
 import type { ConfirmationService } from '../guard/confirmation.js'
 import type { ToolRegistry } from '../guard/registry.js'
@@ -113,6 +114,15 @@ export function combineSignals(first?: AbortSignal, second?: AbortSignal): Abort
   return AbortSignal.any([first, second])
 }
 
+/** Merges two partial conversation defaults; the override wins per field (`id`, `owner`, `prepareHistory`). */
+export function mergeConversationDefaults(
+  base: Partial<ConversationCallOptions> | undefined,
+  override: Partial<ConversationCallOptions> | undefined
+): Partial<ConversationCallOptions> | undefined {
+  if (!base && !override) return undefined
+  return { ...base, ...override }
+}
+
 /** Merges outer `AiDefaults` with inner overrides or call options. */
 export function mergeAiDefaults<T extends AiDefaults>(base: AiDefaults, override: T): T {
   const hasOverrideModels = override.models !== undefined
@@ -127,6 +137,9 @@ export function mergeAiDefaults<T extends AiDefaults>(base: AiDefaults, override
     base.providerOptions || override.providerOptions
       ? { ...base.providerOptions, ...override.providerOptions }
       : undefined
+  // A scoped owner (`conversation.owner`) must survive a call that only supplies `conversation.id`, and an explicit
+  // call owner must win. The id itself is required by the call, not by the scoped default.
+  const conversation = mergeConversationDefaults(base.conversation, override.conversation)
 
   return {
     ...base,
@@ -136,6 +149,7 @@ export function mergeAiDefaults<T extends AiDefaults>(base: AiDefaults, override
     model,
     metadata,
     providerOptions,
+    conversation,
     onEvent: composeEventHandlers(base.onEvent, override.onEvent),
     onFallback: composeFallbackHandlers(base.onFallback, override.onFallback),
     abortSignal: combineSignals(base.abortSignal, override.abortSignal),

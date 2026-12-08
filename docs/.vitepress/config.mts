@@ -81,6 +81,7 @@ export default defineConfig({
           { text: 'Streaming & SSE Macro', link: '/guide/streaming' },
           { text: 'Conversations & History', link: '/guide/conversations' },
           { text: 'Lucid persistence', link: '/guide/lucid' },
+          { text: 'Auth & Multi-tenancy', link: '/guide/auth' },
         ],
       },
       {

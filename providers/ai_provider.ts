@@ -4,7 +4,8 @@ import type { AiManager } from '../src/ai_manager.js'
 import type { AiEvent } from '../src/events/types.js'
 import type { AiObserver } from '../src/events/types.js'
 import type { AiTransmitChannelFor, AiTransmitRouteHandlerModifier } from '../src/events/adonis_transmit.js'
-import { isWarmup, inTest, terminating, configGet } from '../src/adonis/index.js'
+import type { DbLlmConfigService, UserLlmDbLike } from '../src/lucid/user_model_resolver.js'
+import { isWarmup, inTest, terminating, configGet, containerConditionalBinding } from '../src/adonis/index.js'
 
 /** Optional `@adonisjs/transmit` wiring for `AiProvider`. Disabled by default. */
 export interface AiTransmitProviderOptions {
@@ -28,6 +29,8 @@ type AiEventOf<T extends AiEvent['type']> = Extract<AiEvent, { type: T }>
 declare module '@adonisjs/core/types' {
   export interface ContainerBindings {
     ai: AiManager
+    /** Optional BYOK service, bound only when `lucid.db` is available (conditional binding). */
+    'ai.userModels': DbLlmConfigService
   }
 
   export interface EventsList {
@@ -113,6 +116,32 @@ export default class AiProvider {
       })
       return this.manager
     })
+    this.registerUserModelsBinding()
+  }
+
+  /**
+   * Optional BYOK service: `'ai.userModels'` is a conditional singleton that only resolves when `lucid.db` is
+   * bound. `@adonisjs/lucid` stays optional; the database is resolved lazily on first use. No-op on containers
+   * without conditional bindings (`@adonisjs/fold` < 11).
+   */
+  private registerUserModelsBinding(): void {
+    containerConditionalBinding(
+      this.app.container,
+      (resolver) => {
+        try {
+          return typeof resolver.hasBinding === 'function' && resolver.hasBinding('lucid.db')
+        } catch {
+          return false
+        }
+      },
+      'ai.userModels',
+      async (resolver) => {
+        const { DbLlmConfigService } = await import('../src/lucid/user_model_resolver.js')
+        const db = await resolver.make('lucid.db')
+        return new DbLlmConfigService({ db: db as unknown as UserLlmDbLike })
+      },
+      true
+    )
   }
 
   async boot() {

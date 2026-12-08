@@ -4,9 +4,16 @@ import {
   bindAi,
   containerAlias,
   containerBindValue,
+  containerConditionalBinding,
+  containerCreateResolver,
   containerHasBinding,
+  containerIf,
   containerMake,
   containerResolving,
+  containerResolver,
+  containerResolverBindValue,
+  containerResolverHasBinding,
+  containerWhen,
   resetAi,
   restoreAi,
   terminating,
@@ -187,4 +194,70 @@ test('resetAi restores original ai on a real @adonisjs/fold Container', async ({
   await bindAi(app, { fake: true })
   await resetAi(app)
   assert.strictEqual(await container.make('ai'), original)
+})
+
+test('containerIf registers conditional bindings on a real @adonisjs/fold Container', async ({ assert }) => {
+  const { Container } = await import('@adonisjs/fold')
+  const container = new Container()
+  const app = { container } as any
+  let enabled = true
+
+  const builder = containerIf(app, () => enabled)
+  assert.isDefined(builder)
+  builder!.bind('plan', () => (enabled ? 'pro' : 'free'))
+
+  assert.equal(await container.make('plan'), 'pro')
+  enabled = false
+  await assert.rejects(() => container.make('plan'))
+})
+
+test('containerConditionalBinding falls back to a regular binding', async ({ assert }) => {
+  const { Container } = await import('@adonisjs/fold')
+  const container = new Container()
+  const app = { container } as any
+  let enabled = false
+
+  assert.isTrue(containerConditionalBinding(app, () => enabled, 'feature', () => 'conditional', true))
+  container.bind('feature', () => 'fallback')
+
+  assert.equal(await container.make('feature'), 'fallback')
+  enabled = true
+  assert.equal(await container.make('feature'), 'conditional')
+  // The condition is evaluated on every resolution: a false condition falls through to the regular binding.
+  enabled = false
+  assert.equal(await container.make('feature'), 'fallback')
+})
+
+test('containerWhen returns the contextual builder (container.when(...).asksFor(...).provide(...))', async ({ assert }) => {
+  const { Container } = await import('@adonisjs/fold')
+  const container = new Container()
+  const app = { container } as any
+  class Parent {}
+  class Dependency {}
+
+  const builder = containerWhen(app, Parent)
+  assert.isDefined(builder)
+  const asked = builder!.asksFor(Dependency)
+  assert.isFunction(asked.provide)
+  asked.provide(() => ({ contextual: true }))
+})
+
+test('containerCreateResolver returns an isolated real ContainerResolver', async ({ assert }) => {
+  const { Container, ContainerResolver } = await import('@adonisjs/fold')
+  const container = new Container()
+  container.bindValue('root', 'root-value')
+  const app = { container } as any
+
+  const resolver = containerCreateResolver(app)
+  assert.instanceOf(resolver, ContainerResolver)
+  assert.equal(await resolver!.make('root'), 'root-value')
+
+  // A value bound on the resolver is isolated from the root container (per-request scoping).
+  assert.isTrue(containerResolverBindValue(resolver, 'request', 'request-value'))
+  assert.isTrue(containerResolverHasBinding(resolver, 'request'))
+  assert.equal(await resolver!.make('request'), 'request-value')
+  await assert.rejects(() => container.make('request'))
+
+  // containerResolver() alias still prefers the containerResolver method when present.
+  assert.isDefined(containerResolver(app))
 })

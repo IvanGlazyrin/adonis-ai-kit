@@ -582,7 +582,11 @@ export interface AiDefaults {
   maxSteps?: number
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[]
   budget?: CallBudget
-  conversation?: ConversationCallOptions
+  /**
+   * Default conversation for calls in this scope. `owner` may be set alone (for example `{ owner: 'user:42' }`);
+   * the call supplies `id`. A call's own `conversation` fields win, and its `id` is kept.
+   */
+  conversation?: Partial<ConversationCallOptions>
   approvals?: ApprovalMode
   jsonRecovery?: boolean
   promptCache?: PromptCacheOptions

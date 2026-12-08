@@ -20,7 +20,7 @@ import type {
   StreamTextResult,
 } from '../types.js'
 import { AiException } from '../errors.js'
-import { combineSignals, composeEventHandlers, composeFallbackHandlers } from '../manager/scoped_manager.js'
+import { combineSignals, composeEventHandlers, composeFallbackHandlers, mergeConversationDefaults } from '../manager/scoped_manager.js'
 import { composeOnDemandPrompt, type AgentPromptConfig } from './loader.js'
 import type { ToolPermission } from './manifest.js'
 import { createLoadSkillTool, LOAD_SKILL_TOOL } from './skill_tool.js'
@@ -360,7 +360,7 @@ export class AgentRunner {
       maxSteps: baseOpts.maxSteps ?? this.defaultOptions.maxSteps ?? this.config.stopSteps,
       stopWhen: baseOpts.stopWhen ?? this.defaultOptions.stopWhen,
       schema,
-      conversation: baseOpts.conversation ?? this.defaultOptions.conversation,
+      conversation: this.conversationFor(baseOpts),
       approvals: baseOpts.approvals ?? this.defaultOptions.approvals,
       jsonRecovery: baseOpts.jsonRecovery ?? this.defaultOptions.jsonRecovery,
       promptCache: baseOpts.promptCache ?? this.defaultOptions.promptCache,
@@ -369,6 +369,16 @@ export class AgentRunner {
           ? { ...this.defaultOptions.providerOptions, ...baseOpts.providerOptions }
           : undefined,
     }
+  }
+
+  /**
+   * The call's conversation merged over this runner's scoped defaults, so a scoped `owner` survives a call that only
+   * passes `conversation.id`. Returns `undefined` when no conversation id is known: an owner-only default is not a
+   * conversation by itself.
+   */
+  private conversationFor(options: GenerateTextOptions): ConversationCallOptions | undefined {
+    const merged = mergeConversationDefaults(this.defaultOptions.conversation, options.conversation)
+    return merged?.id ? (merged as ConversationCallOptions) : undefined
   }
 
   /**
@@ -388,7 +398,7 @@ export class AgentRunner {
 
     const { tools, toolPermissions } = this.withSkillTool(this.prepareTools(baseOpts.tools))
     const shared = this.sharedCallOptions(baseOpts)
-    const conversation = baseOpts.conversation ?? this.defaultOptions.conversation
+    const conversation = this.conversationFor(baseOpts)
     const runId = randomUUID()
     const startedAt = Date.now()
     let callId: string = runId
@@ -433,7 +443,7 @@ export class AgentRunner {
   ): Promise<GenerateTextResult> {
     const baseOpts: GenerateTextOptions =
       typeof promptOrOptions === 'string' ? { prompt: promptOrOptions } : ({ ...promptOrOptions } as GenerateTextOptions)
-    const conversation = baseOpts.conversation ?? this.defaultOptions.conversation
+    const conversation = this.conversationFor(baseOpts)
     const runId = randomUUID()
     const ref = this.agentRef(runId, runId, conversation)
     for (const decision of decisions) {

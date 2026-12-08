@@ -1,7 +1,7 @@
 export type { LanguageModelSource, ResolvedModel } from './types.js'
 export { parseModelRef } from './model_ref.js'
 export type { ParseModelRefOptions, ParsedModelRef } from './model_ref.js'
-export { modelKeyFor, breakerKeyFor } from './keys.js'
+export { modelKeyFor, breakerKeyFor, credentialKey } from './keys.js'
 export { ACP_NPM, PROTOCOL_TO_NPM, resolveProviderNpm } from './protocols.js'
 export { BUILTIN_PROVIDER_EXPORTS, ProviderFactoryRegistry } from './provider_factories.js'
 export type { ProviderFactory } from './provider_factories.js'

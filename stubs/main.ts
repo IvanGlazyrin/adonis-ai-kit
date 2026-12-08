@@ -28,6 +28,12 @@ export const aiJobStub = 'make/ai_job.stub'
 /** `make:conversation-store` scaffold stub (`ConversationStore` implementation). */
 export const conversationStoreStub = 'make/conversation_store.stub'
 
+/** `ScopedAiMiddleware` scaffold stub (`@adonisjs/auth` optional; per-request `ctx.containerResolver`). */
+export const scopedAiMiddlewareStub = 'make/scoped_ai_middleware.stub'
+
+/** BYOK `user_llm_providers` + `user_llm_models` migration stub (`@adonisjs/lucid`; optional). */
+export const userLlmTablesMigrationStub = 'migrations/create_user_llm_tables.stub'
+
 /** `@adonisjs/queue` scheduler stub (`start/scheduler`; `RunAgentJob.schedule`, `Job.schedule`, `ScheduleBuilder`). */
 export const schedulerStub = 'start/scheduler.stub'
 

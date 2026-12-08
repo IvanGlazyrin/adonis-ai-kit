@@ -1,0 +1,24 @@
+{{{
+  exports({ to: app.makePath('app/middleware/ai_scope_middleware.ts') })
+}}}
+import type { HttpContext } from '@adonisjs/core/http'
+import { ScopedAiMiddleware } from 'adonis-ai-kit/adonis'
+
+/**
+ * Binds a per-request ScopedAiManager on ctx.containerResolver.
+ *
+ * Register it after @adonisjs/auth/initialize_auth_middleware (or a silent auth middleware):
+ *   router.use([() => import('#middleware/ai_scope_middleware')])
+ *
+ * Explicit provider / model / models call options always win over these defaults.
+ */
+export default class AiScopeMiddleware {
+  #scoped = new ScopedAiMiddleware({
+    // owner defaults to `user:<ctx.auth.user.id>`; use { preferOrg: true } for `org:<orgId>`.
+    ownerOptions: { preferOrg: false },
+  })
+
+  handle(ctx: HttpContext, next: () => Promise<void>) {
+    return this.#scoped.handle(ctx, next)
+  }
+}

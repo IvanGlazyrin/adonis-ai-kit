@@ -14,3 +14,10 @@ export * from './container.js'
 export * from './app_state.js'
 export * from './config.js'
 export * from './secrets.js'
+export * from './auth.js'
+export {
+  NO_ENABLED_MODELS_MESSAGE,
+  SCOPED_AI_CONTAINER_KEY,
+  ScopedAiMiddleware,
+} from '../manager/scoped_middleware.js'
+export type { ScopedAiContextLike, ScopedAiMiddlewareOptions } from '../manager/scoped_middleware.js'

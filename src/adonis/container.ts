@@ -14,6 +14,34 @@ export interface ContainerResolvingCallback {
 /** Minimal `ContainerResolver` shape (`container.createResolver()` / `containerResolver()`). */
 export interface ContainerResolverLike {
   make(binding: ContainerKey, runtimeValues?: unknown[]): Promise<unknown>
+  /** Register a value isolated to this resolver. Adonis uses it for per-request values (`ctx.containerResolver`). */
+  bindValue?(binding: ContainerKey, value: unknown): void
+  /** Whether this resolver (or the container it came from) has a binding. */
+  hasBinding?(binding: ContainerKey): boolean
+}
+
+/** Predicate passed to `container.if(...)` / `container.conditionalBinding(...)`. */
+export type ContainerBindingCondition = (
+  resolver: ContainerResolverLike,
+  runtimeValues?: unknown[],
+  parent?: unknown
+) => boolean | Promise<boolean>
+
+/** Factory passed to `container.if(...).bind/singleton` and `container.when(...).asksFor(...).provide(...)`. */
+export type ContainerBindingResolver = (
+  resolver: ContainerResolverLike,
+  runtimeValues?: unknown[]
+) => unknown | Promise<unknown>
+
+/** Fluent `container.if(condition)` builder (`@adonisjs/fold` `ConditionalBindingsBuilder`). */
+export interface ConditionalBindingsBuilderLike {
+  bind(binding: ContainerKey, resolver: ContainerBindingResolver): unknown
+  singleton(binding: ContainerKey, resolver: ContainerBindingResolver): unknown
+}
+
+/** Fluent `container.when(parent).asksFor(binding)` builder (`@adonisjs/fold` `ContextBindingsBuilder`). */
+export interface ContextualBindingsBuilderLike {
+  asksFor(binding: ContainerKey): { provide(resolver: ContainerBindingResolver): unknown }
 }
 
 /**
@@ -48,6 +76,17 @@ export interface AiContainer {
   createResolver?(): ContainerResolverLike
   /** Create a standalone resolver. */
   containerResolver?(): ContainerResolverLike
+  /** Register a conditional binding (`container.if(condition).bind/singleton`). */
+  if?(condition: ContainerBindingCondition): ConditionalBindingsBuilderLike
+  /** Register a contextual binding (`container.when(parent).asksFor(binding).provide(...)`). */
+  when?(parent: unknown): ContextualBindingsBuilderLike
+  /** Register one conditional binding directly (`container.conditionalBinding(...)`). */
+  conditionalBinding?(
+    condition: ContainerBindingCondition,
+    binding: ContainerKey,
+    resolver: ContainerBindingResolver,
+    isSingleton?: boolean
+  ): void
 }
 
 /** Minimal app shape; anything with `.container`, or a container itself. */
@@ -83,6 +122,87 @@ export function containerResolver(app: unknown): ContainerResolverLike | undefin
     return undefined
   }
   return undefined
+}
+
+/**
+ * `container.createResolver()`: a fresh `@adonisjs/fold` `ContainerResolver` (isolated per-request
+ * values). Prefers `createResolver` over the `containerResolver` alias; falls back to `containerResolver`.
+ */
+export function containerCreateResolver(app: unknown): ContainerResolverLike | undefined {
+  const container = aiContainer(app)
+  try {
+    if (typeof container.createResolver === 'function') return container.createResolver()
+  } catch {
+    // fall through to the alias
+  }
+  return containerResolver(app)
+}
+
+/** Bind `value` on a per-request resolver (`ctx.containerResolver`), isolated from the root container. */
+export function containerResolverBindValue(
+  resolver: ContainerResolverLike | undefined,
+  binding: ContainerKey,
+  value: unknown
+): boolean {
+  if (!resolver || typeof resolver.bindValue !== 'function') return false
+  try {
+    resolver.bindValue(binding, value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Whether `resolver` has a binding for `binding` (when the resolver exposes `hasBinding`). */
+export function containerResolverHasBinding(
+  resolver: ContainerResolverLike | undefined,
+  binding: ContainerKey
+): boolean {
+  if (!resolver || typeof resolver.hasBinding !== 'function') return false
+  try {
+    return resolver.hasBinding(binding)
+  } catch {
+    return false
+  }
+}
+
+/** `container.if(condition)` builder; `undefined` when the container has no conditional bindings. */
+export function containerIf(app: unknown, condition: ContainerBindingCondition): ConditionalBindingsBuilderLike | undefined {
+  try {
+    return aiContainer(app).if?.(condition)
+  } catch {
+    return undefined
+  }
+}
+
+/** `container.when(parent)` builder; `undefined` when the container has no contextual bindings. */
+export function containerWhen(app: unknown, parent: unknown): ContextualBindingsBuilderLike | undefined {
+  try {
+    return aiContainer(app).when?.(parent)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Register one conditional binding (`container.conditionalBinding(condition, binding, resolver, isSingleton)`).
+ * Returns whether it was registered. Conditions are evaluated on every resolution by `@adonisjs/fold`.
+ */
+export function containerConditionalBinding(
+  app: unknown,
+  condition: ContainerBindingCondition,
+  binding: ContainerKey,
+  resolver: ContainerBindingResolver,
+  isSingleton = false
+): boolean {
+  const container = aiContainer(app)
+  if (typeof container.conditionalBinding !== 'function') return false
+  try {
+    container.conditionalBinding(condition, binding, resolver, isSingleton)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Bind a ready-made value for `key`. */
