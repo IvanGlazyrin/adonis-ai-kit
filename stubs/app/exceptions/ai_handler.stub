@@ -1,0 +1,37 @@
+import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
+import app from '@adonisjs/core/services/app'
+import { aiExceptionToHttp, isAiException, renderAiError } from 'adonis-ai-kit/adonis'
+
+/**
+ * App exception handler with AI error mapping.
+ *
+ * Register it in `start/kernel.ts` (never `app.errorHandler`):
+ *
+ * ```ts
+ * server.errorHandler(() => import('#exceptions/handler'))
+ * ```
+ *
+ * An `AiException` becomes an AdonisJS `E_HTTP_EXCEPTION` (`HttpException`) with the mapped
+ * status and the `E_AI_*` code; everything else is handled by AdonisJS as before.
+ */
+export default class HttpExceptionHandler extends ExceptionHandler {
+  protected debug = !app.inProduction
+  protected renderStatusPages = app.inProduction
+
+  async handle(error: unknown, ctx: HttpContext) {
+    if (isAiException(error)) {
+      return super.handle(aiExceptionToHttp(error), ctx)
+    }
+    return super.handle(error, ctx)
+  }
+
+  async report(error: unknown, ctx: HttpContext) {
+    if (isAiException(error)) {
+      // Log only the sanitized code/message: the raw error and its cause may carry a credential.
+      const { code, message, status } = renderAiError(error)
+      ctx.logger.error({ code, status, message }, 'AI request failed')
+      return
+    }
+    return super.report(error, ctx)
+  }
+}

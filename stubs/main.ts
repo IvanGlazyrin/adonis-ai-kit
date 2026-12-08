@@ -28,6 +28,9 @@ export const aiJobStub = 'make/ai_job.stub'
 /** `make:conversation-store` scaffold stub (`ConversationStore` implementation). */
 export const conversationStoreStub = 'make/conversation_store.stub'
 
+/** `app/exceptions/handler.ts` with AI error mapping (`server.errorHandler`); copy it into the app. */
+export const aiHandlerStub = 'app/exceptions/ai_handler.stub'
+
 /** `ScopedAiMiddleware` scaffold stub (`@adonisjs/auth` optional; per-request `ctx.containerResolver`). */
 export const scopedAiMiddlewareStub = 'make/scoped_ai_middleware.stub'
 

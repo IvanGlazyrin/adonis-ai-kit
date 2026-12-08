@@ -102,6 +102,7 @@ export default defineConfig({
         collapsed: false,
         items: [
           { text: 'Failover & Circuit Breaker', link: '/guide/resilience-and-fallbacks' },
+          { text: 'Error Handling & HTTP Mapping', link: '/guide/errors' },
           { text: 'Token Budget & Live Cost', link: '/guide/budget-and-cost' },
           { text: 'Cost tracking & budget', link: '/guide/budget' },
           { text: 'Events & Observability', link: '/guide/observability' },

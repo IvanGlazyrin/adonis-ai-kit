@@ -1,6 +1,7 @@
 /**
  * AdonisJS 7 integration helpers: provider lifecycle additions, application-mode detection, app-state wrappers,
- * additive IoC-container wrappers, `@adonisjs/env` env reading + `configProvider`, and approval-secret helpers.
+ * additive IoC-container wrappers, `@adonisjs/env` env reading + `configProvider`, approval-secret helpers, and
+ * `AiException` -> AdonisJS HTTP exception mapping with secret-safe rendering.
  * Import from `adonis-ai-kit/adonis`.
  *
  * Nothing here mutates existing bindings destructively. The string `'ai'` key is overridden with
@@ -15,6 +16,8 @@ export * from './app_state.js'
 export * from './config.js'
 export * from './secrets.js'
 export * from './auth.js'
+export * from './http_exception.js'
+export * from './error_handler.js'
 export {
   NO_ENABLED_MODELS_MESSAGE,
   SCOPED_AI_CONTAINER_KEY,
