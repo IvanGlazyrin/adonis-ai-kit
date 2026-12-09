@@ -3,6 +3,12 @@
 All notable changes to `adonis-ai-kit` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- Skills have their own docs page, [Agent Skills](docs/guide/skills.md) (sidebar: Agents & Workflows), instead of only a subsection of Agents & Manifests: directory layout, file format, manifest usage, eager vs on-demand loading, `loadSkill` rules, limits and safety.
+
 ## [1.6.0] - 2026-12-09
 
 ### Added

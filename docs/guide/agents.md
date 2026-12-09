@@ -78,14 +78,9 @@ console.log(result.text)
 
 ---
 
-## Skills & Progressive Disclosure (On-Demand)
+## Skills
 
-Skills are instructional Markdown documents stored in `resources/agent-skills/` (`agentSkillsDir`, e.g. `jwt-security.md`). A skill may start with frontmatter whose `description` the model sees; without it the first `# heading` is used, then the file name.
-
-### Eager vs. On-Demand Loading
-
-- **Eager Loading (Default):** The bodies of all listed skills are added to the system prompt.
-- **On-Demand Loading (`skillLoading: on-demand`):** Only skill names and descriptions are in the system prompt. The model calls the built-in `loadSkill` tool when it needs a skill, and the body comes back as a tool result (it stays in the run's history, not in the system prompt).
+Skills are instructional Markdown documents stored in `resources/agent-skills/` (`agentSkillsDir`). A manifest lists them with `skills` and chooses eager (default) or on-demand (`skillLoading: on-demand`) loading. On-demand keeps only names and descriptions in the prompt and exposes the built-in `loadSkill` tool instead of inlining every body.
 
 ```markdown
 ---
@@ -96,13 +91,7 @@ skills:
 ---
 ```
 
-- Each `loadSkill` call uses one step of the tool loop, so raise `stop_steps` if a run needs several skills.
-- `loadSkill` is reserved: a caller tool with that name is refused, and a manifest `deny` or `ask` for it is a config error. It runs with `allow` and passes through `toolGuard`.
-- `runStructured` has no tool loop, so it always gets the full prompt.
-- A skill over 256 KB is not loaded in either mode. A skill that is a symlink to a file outside the skills directory is not loaded either.
-
-> [!TIP]
-> On-demand skills keep the base prompt small for agents with many or large skills. A few short skills are simpler as `eager`.
+See [Agent Skills](./skills.md) for the file format, directory layout, loading modes, `loadSkill` rules and limits.
 
 ---
 

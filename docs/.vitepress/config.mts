@@ -93,6 +93,7 @@ export default withMermaid(defineConfig({
         collapsed: false,
         items: [
           { text: 'Agents & Manifests', link: '/guide/agents' },
+          { text: 'Agent Skills', link: '/guide/skills' },
           { text: 'Tools & Security Guardrails', link: '/guide/tools-guardrails' },
           { text: 'Human Tool Approval (HITL)', link: '/guide/resumable-approvals' },
           { text: 'Queue & Scheduler', link: '/guide/queue' },

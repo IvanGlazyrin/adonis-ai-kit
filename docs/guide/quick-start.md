@@ -222,7 +222,7 @@ const result = await support.run('Where is order ORD-101?')
 console.log(result.text)
 ```
 
-Agents, skills and sub-agents: [Agents & Manifests](./agents.md).
+Agents and sub-agents: [Agents & Manifests](./agents.md). Skills: [Agent Skills](./skills.md).
 
 ---
 
