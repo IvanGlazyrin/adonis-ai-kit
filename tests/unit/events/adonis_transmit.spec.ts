@@ -412,7 +412,7 @@ test.group('stubs + package', () => {
     assert.isString(buildScript) // stubs are copied wholesale to dist/stubs
   })
 
-  test('docs/guide/transmit.md + sidebar + CHANGELOG [Unreleased]', ({ assert }) => {
+  test('docs/guide/transmit.md + sidebar + CHANGELOG latest release', ({ assert }) => {
     const doc = readFileSync(join(repoRoot, 'docs/guide/transmit.md'), 'utf8')
     assert.include(doc, '@adonisjs/transmit/services/main')
     assert.include(doc, 'transmit.registerRoutes')
@@ -427,8 +427,9 @@ test.group('stubs + package', () => {
     assert.include(sidebar, '/guide/transmit')
 
     const changelog = readFileSync(join(repoRoot, 'CHANGELOG.md'), 'utf8')
-    const unreleased = changelog.split('## [Unreleased]')[1]?.split('\n## ')[0] ?? ''
-    assert.include(unreleased, 'transmit')
-    assert.include(unreleased, '@adonisjs/transmit')
+    // The latest release section, whether it is still `[Unreleased]` or an already-dated `[1.6.0]`.
+    const latestRelease = changelog.split(/^## \[/m)[1]?.split(/^## \[/m)[0] ?? ''
+    assert.include(latestRelease, 'transmit')
+    assert.include(latestRelease, '@adonisjs/transmit')
   })
 })
