@@ -1,10 +1,11 @@
 import { defineConfig } from 'vitepress'
+import { withMermaid } from 'vitepress-plugin-mermaid'
 
 const SITE_URL = 'https://ivanglazyrin.github.io/adonis-ai-kit'
 const DEFAULT_DESCRIPTION =
   'AI toolkit for AdonisJS 7 on the Vercel AI SDK v7: provider fallback, circuit breakers, tool guardrails, cost tracking, MCP and ACP agents.'
 
-export default defineConfig({
+export default withMermaid(defineConfig({
   title: 'Adonis AI Kit',
   description: DEFAULT_DESCRIPTION,
   lang: 'en-US',
@@ -51,7 +52,7 @@ export default defineConfig({
 
     nav: [
       { text: 'Documentation', link: '/guide/introduction' },
-      { text: 'Full Reference (1-to-1 Laravel style)', link: '/ai-sdk' },
+      { text: 'API Reference', link: '/ai-sdk' },
       { text: 'Changelog', link: 'https://github.com/IvanGlazyrin/adonis-ai-kit/blob/main/CHANGELOG.md' },
       {
         text: 'v1.5.0',
@@ -138,4 +139,4 @@ export default defineConfig({
       copyright: 'Copyright © 2026 Ivan Glazyrin & contributors.',
     },
   },
-})
+}))

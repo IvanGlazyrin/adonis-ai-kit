@@ -140,7 +140,6 @@
     "@adonisjs/lucid": "^22.0.0",
     "@adonisjs/queue": "^0.7.0",
     "@adonisjs/transmit": "^3.0.2",
-    "@japa/plugin-adonisjs": "*",
     "@ai-sdk/amazon-bedrock": "*",
     "@ai-sdk/anthropic": "^1.0.0 || ^2.0.0 || ^3.0.0 || ^4.0.0",
     "@ai-sdk/azure": "*",
@@ -160,6 +159,7 @@
     "@ai-sdk/vercel": "*",
     "@ai-sdk/xai": "*",
     "@gitlab/gitlab-ai-provider": "*",
+    "@japa/plugin-adonisjs": "*",
     "@mcpc-tech/acp-ai-provider": ">=0.1.0",
     "@openrouter/ai-sdk-provider": "*",
     "@vinejs/vine": "*",
@@ -188,9 +188,11 @@
     "better-sqlite3": "^12.11.1",
     "eslint": "^10.15.0",
     "luxon": "^3.7.2",
+    "mermaid": "^11.17.2",
     "pg": "^8.23.1",
     "typescript": "^5.0.0 || ^6.0.0",
     "vitepress": "^1.6.3",
+    "vitepress-plugin-mermaid": "^2.0.17",
     "zod": "^4.6.7"
   },
   "engines": {
