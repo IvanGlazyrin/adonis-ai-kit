@@ -55,7 +55,7 @@ export default withMermaid(defineConfig({
       { text: 'API Reference', link: '/ai-sdk' },
       { text: 'Changelog', link: 'https://github.com/IvanGlazyrin/adonis-ai-kit/blob/main/CHANGELOG.md' },
       {
-        text: 'v1.5.0',
+        text: 'v1.6.0',
         items: [
           { text: 'npm package', link: 'https://www.npmjs.com/package/adonis-ai-kit' },
           { text: 'GitHub repository', link: 'https://github.com/IvanGlazyrin/adonis-ai-kit' },
