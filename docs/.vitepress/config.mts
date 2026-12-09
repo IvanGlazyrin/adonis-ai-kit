@@ -136,7 +136,8 @@ export default withMermaid(defineConfig({
     },
 
     footer: {
-      message: 'Released under the MIT License.',
+      message:
+        'Released under the MIT License. See also <a href="https://ivanglazyrin.github.io/quaestor" target="_blank" rel="noopener">Quaestor</a>.',
       copyright: 'Copyright © 2026 Ivan Glazyrin & contributors.',
     },
   },
