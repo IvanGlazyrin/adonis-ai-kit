@@ -72,7 +72,7 @@ export default withMermaid(defineConfig({
           { text: 'Installation', link: '/guide/installation' },
           { text: 'Configuration', link: '/guide/configuration' },
           { text: 'AdonisJS Integration', link: '/guide/adonisjs' },
-          { text: 'Migrating optimus-grid', link: '/guide/migration-optimus-grid' },
+          { text: 'Adopting in an existing app', link: '/guide/adopting-in-an-existing-app' },
           { text: 'Upgrading to 1.6.0', link: '/guide/upgrade-1.6.0' },
         ],
       },

@@ -84,7 +84,7 @@ All are optional and lazily imported; install only what you use.
 - **Error handling**: `aiExceptionToHttp`, `renderAiError`, `HttpExceptionLike`, `httpException`, `isHttpException`, `errorStatus`, `errorCode`; `@adonisjs/http-server` exports `errors.E_HTTP_EXCEPTION` (its instances are named `HttpException`; there is no named `HttpException` export).
 - **New entry points**: `adonis-ai-kit/adonis`, `adonis-ai-kit/queue`.
 - **`configure`** now defines `AI_APPROVAL_SECRET` (32 random bytes, omitted from `.env.example`), adds a `./config/ai.ts` `metaFiles` entry with `reloadServer: true`, and can scaffold the conversations and `llm_cost_records` migrations.
-- **Docs**: [AdonisJS Integration](./adonisjs.md), [Migrating optimus-grid](./migration-optimus-grid.md), [Events](./events.md), [Queue & Scheduler](./queue.md), [Realtime Transmit](./transmit.md), [Auth & Multi-tenancy](./auth.md), [Error Handling](./errors.md), [Testing](./testing.md).
+- **Docs**: [AdonisJS Integration](./adonisjs.md), [Adopting in an existing app](./adopting-in-an-existing-app.md), [Events](./events.md), [Queue & Scheduler](./queue.md), [Realtime Transmit](./transmit.md), [Auth & Multi-tenancy](./auth.md), [Error Handling](./errors.md), [Testing](./testing.md).
 
 ## Migration checklist
 

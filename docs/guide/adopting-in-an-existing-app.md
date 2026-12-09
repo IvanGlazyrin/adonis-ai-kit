@@ -1,12 +1,12 @@
-# Migrating `optimus-grid` to `adonis-ai-kit`
+# Adopting `adonis-ai-kit` in an existing AdonisJS app
 
-This is the migration recipe for moving the app-level AI code in **`optimus-grid`** onto
-`adonis-ai-kit`. It is documentation only: the kit repo never edits `optimus-grid`; the actual
-cleanup is app-owned and happens in that repository.
+This is a migration recipe for moving app-level AI code onto `adonis-ai-kit`. It is documentation
+only: the kit repo never edits your application; the actual cleanup is app-owned and happens in
+your repository.
 
 The rule is additive: replace app-level duplicates with the kit equivalent, keep app-only
-services (Redis, session, shield, cors, inertia, react/vite, trading/bybit, `hooks_engine`,
-`llm_proxy`, `IterationController`, the frontend), and keep the app `LlmService` facade if it is
+services (Redis, session, shield, cors, inertia, react/vite, domain services, a custom hooks
+engine, an LLM proxy, an iteration controller, the frontend), and keep your app facade if it is
 still useful.
 
 ## 1. Install and register the kit
@@ -126,31 +126,31 @@ error when an operation really needs it), never a boot failure.
 
 ## 4. Mapping: app-level duplicate -> kit
 
-| `optimus-grid` (app) | Kit replacement | Notes |
+| Your app (before) | Kit replacement | Notes |
 | --- | --- | --- |
-| `CircuitBreaker` | `CircuitBreaker` (`adonis-ai-kit`) | Same class semantics; share one instance through `AiManager` options. |
-| `CostTracker` | `CostTracker` | `CostTracker.sink` accepts a `CostSink`/`LucidCostSink`; `maxRecords`, `enforce` preserved. |
-| `ConfirmationService` | `ConfirmationService` | Approvals are kit-owned; no cross-process duplicate. |
-| `EventTracker` | `EventBuffer` / `transmitObserver` | Buffer events, then forward via `adonisTransmitObserver` or the emitter. |
-| `CircuitBreakerManager` | `CircuitBreaker` / `CircuitBreaker.resetAll` | One shared breaker per credential key (`breakerKeyFor`). |
-| `AGENT_CONFIGS` | `AgentLoader` | Manifest-based agents; `ai.getAgentLoader()`, `invalidateCache()`. |
-| `circuit_breaker_manager` (container key) | `CircuitBreaker` resolved from the kit/AI manager | Remove the duplicate binding. |
-| `fallback_llm_service` | kit fallback (`fallbackCascade`, `models` chain, `CascadingFallbackError`) | Precedence `provider`/`model`/`models` is preserved. |
-| `models_dev` | `CatalogModelResolver` / `ModelsDevSource` | `resolver: 'catalog'` wires them; `invalidateCache()` / `resetCache()`. |
-| `llm_model_factory` | `LanguageModelFactory` | Builds SDK models from `ResolvedModel` entries. |
-| `provider_registry` | `ProviderFactoryRegistry` | `resolveProviderNpm` for provider packages. |
-| tool registry | `ToolRegistry` | Permissions, MCP tools, guardrails. |
-| hooks | `ActionGuard` | Tool hooks become guard rules; do not port `hooks_engine`. |
-| queue jobs | `RegisterAiJobs` / `RunAgentJob` (and `ResumeApprovalsJob`) | `AiProvider.start()` registers them when `@adonisjs/queue` is installed. |
-| transmit | `adonisTransmitObserver` / `registerAiTransmitRoutes` | Do not replace `response.streamAI`. |
-| BYOK | `selectLlmChainForUser` / `DbLlmConfigService` / `ScopedAiMiddleware` | `ctx.containerResolver.make('ai')`; root `'ai'` untouched. |
+| A custom `CircuitBreaker` | `CircuitBreaker` (`adonis-ai-kit`) | Same class semantics; share one instance through `AiManager` options. |
+| A custom `CostTracker` | `CostTracker` | `CostTracker.sink` accepts a `CostSink`/`LucidCostSink`; `maxRecords`, `enforce` preserved. |
+| A custom `ConfirmationService` | `ConfirmationService` | Approvals are kit-owned; no cross-process duplicate. |
+| A custom `EventTracker` | `EventBuffer` / `transmitObserver` | Buffer events, then forward via `adonisTransmitObserver` or the emitter. |
+| A breaker manager wrapping the breaker | `CircuitBreaker` / `CircuitBreaker.resetAll` | One shared breaker per credential key (`breakerKeyFor`). |
+| An `AGENT_CONFIGS` registry | `AgentLoader` | Manifest-based agents; `ai.getAgentLoader()`, `invalidateCache()`. |
+| A `circuit_breaker_manager` container key | `CircuitBreaker` resolved from the kit/AI manager | Remove the duplicate binding. |
+| A custom fallback LLM service | kit fallback (`fallbackCascade`, `models` chain, `CascadingFallbackError`) | Precedence `provider`/`model`/`models` is preserved. |
+| A custom models.dev loader | `CatalogModelResolver` / `ModelsDevSource` | `resolver: 'catalog'` wires them; `invalidateCache()` / `resetCache()`. |
+| A custom LLM model factory | `LanguageModelFactory` | Builds SDK models from `ResolvedModel` entries. |
+| A provider registry | `ProviderFactoryRegistry` | `resolveProviderNpm` for provider packages. |
+| A custom tool registry | `ToolRegistry` | Permissions, MCP tools, guardrails. |
+| App-specific tool hooks | `ActionGuard` | Tool hooks become guard rules; keep a custom hooks engine only if it does more. |
+| Queue jobs that run agents | `RegisterAiJobs` / `RunAgentJob` (and `ResumeApprovalsJob`) | `AiProvider.start()` registers them when `@adonisjs/queue` is installed. |
+| Custom realtime event forwarding | `adonisTransmitObserver` / `registerAiTransmitRoutes` | Do not replace `response.streamAI`. |
+| A BYOK/config service | `selectLlmChainForUser` / `DbLlmConfigService` / `ScopedAiMiddleware` | `ctx.containerResolver.make('ai')`; root `'ai'` untouched. |
 
-Keep the app `LlmService` facade if controllers depend on it: re-export `AiManager` /
-`ScopedAiManager` methods instead of re-implementing them.
+Keep your app facade if controllers depend on it: re-export `AiManager` / `ScopedAiManager`
+methods instead of re-implementing them.
 
 ## 5. Provider cleanup
 
-### `QueueJobsProvider` / `RuntimeServicesProvider`
+### Queue-jobs provider / runtime-services provider
 
 Replace the AI duplicates with the kit provider, and let the app own the queue provider:
 
@@ -163,10 +163,10 @@ providers: [
 ]
 ```
 
-`queue_jobs_provider.ts` had a manual `Locator.register(...)` list. The kit's
+A queue-jobs provider that keeps a manual `Locator.register(...)` list can drop its AI entries:
 `AiProvider.start()` calls `RegisterAiJobs(app)`, which registers `RunAgentJob` and
-`ResumeApprovalsJob` when `@adonisjs/queue` is installed (no-op otherwise, skipped in
-`warmup`). Either delete the AI entries from the app list, or keep app-specific jobs there:
+`ResumeApprovalsJob` when `@adonisjs/queue` is installed (no-op otherwise, skipped in `warmup`).
+Keep app-specific jobs there:
 
 ```ts
 // app/providers/queue_jobs_provider.ts - only app-specific jobs remain
@@ -176,12 +176,12 @@ import { MyReportJob } from '#jobs/my_report_job'
 Locator.register('MyReportJob', MyReportJob)
 ```
 
-### `RuntimeServicesProvider`
+### Runtime-services provider
 
 Keep it for app-only services. Remove AI bindings it duplicated (`circuit_breaker_manager`,
-`cost_tracker`, `confirmation_service`, ...): `AiProvider` binds `'ai'`, and
-`'ai.userModels'` is a conditional binding when `lucid.db` exists. If the provider only existed
-for AI services, delete it.
+`cost_tracker`, `confirmation_service`, ...): `AiProvider` binds `'ai'`, and `'ai.userModels'`
+is a conditional binding when `lucid.db` exists. If the provider only existed for AI services,
+delete it.
 
 ## 6. HTTP, realtime, and scheduler wiring
 
@@ -209,7 +209,7 @@ transmit.registerRoutes((route) => {
 ```
 
 `@adonisjs/transmit/services/main` is the only transmit import; the app owns the provider and
-`start/transmit` preload.
+the `start/transmit` preload if it has one.
 
 ### Scheduler: `Job.schedule(...).cron(...).run()`
 
@@ -274,8 +274,8 @@ const ai = await ctx.containerResolver.make('ai')
 - [ ] `adonisrc.ts`: kit provider + commands, `./config/ai.ts` meta file, app queue/transmit/auth providers.
 - [ ] `config/ai.ts`: `@adonisjs/env` `env.get`; `approvals.secret`/`approvals.mode`; `conversations` durable Lucid tables.
 - [ ] `start/env.ts`: `AI_APPROVAL_SECRET` (`Env.schema.string.optional()`), provider keys.
-- [ ] Delete app duplicates listed in the mapping table; keep the `LlmService` facade if used.
-- [ ] `queue_jobs_provider.ts`: keep only app-specific `Locator.register(...)` calls.
+- [ ] Delete app duplicates listed in the mapping table; keep your app facade if used.
+- [ ] Queue-jobs provider: keep only app-specific `Locator.register(...)` calls.
 - [ ] `start/routes`: `transmit.registerRoutes((route) => ...)`.
 - [ ] `start/scheduler`: `Job.schedule(...).cron(...).run()`; run `node ace queue:work`.
 - [ ] `start/kernel`: `initialize_auth_middleware` + scoped AI middleware.
