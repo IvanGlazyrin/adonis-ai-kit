@@ -64,6 +64,21 @@ test('restoreAi restores the original ai binding', async ({ assert }) => {
   assert.isFalse(bindings.has('ai'))
 })
 
+test('nested bindAi/restoreAi restores each snapshot in order', async ({ assert }) => {
+  const { app, bindings } = mockApp()
+  bindings.set('ai', 'original')
+
+  await bindAi(app, 'outer')
+  await bindAi(app, 'inner')
+  assert.equal(bindings.get('ai'), 'inner')
+
+  await resetAi(app) // inner
+  assert.equal(bindings.get('ai'), 'outer')
+
+  await resetAi(app) // outer
+  assert.equal(bindings.get('ai'), 'original')
+})
+
 test('resetAi restores ai and clears swaps/overrides', async ({ assert }) => {
   const { app, bindings } = mockApp()
   await bindAi(app, { fake: true })

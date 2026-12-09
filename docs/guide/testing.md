@@ -23,16 +23,18 @@ import {
 } from 'adonis-ai-kit/testing'
 ```
 
-- `resetAi(app)` / `restoreAi(app)` (**async**): restore `'ai'`. Calls `container.restore('ai')` and
-  `container.restoreAll()`, then re-binds the original `'ai'` captured by `bindAi`. `container.swap` is class-only in
+- `resetAi(app)` / `restoreAi(app)` (**async**): restore `'ai'`. Calls `container.restore('ai')` (with
+  `container.restoreAll()` only as a fallback when `restore` is unavailable), then re-binds the original `'ai'`
+  captured by `bindAi`. Nested `bindAi` calls restore their own snapshot, in order. `container.swap` is class-only in
   `@adonisjs/fold` and is never called on `'ai'`; the `'ai'` key is overridden with `container.bindValue('ai', …)`.
 - `bindAi(app, ai)` (**async**): snapshots the original `'ai'` (only when it resolves to a value), then
   `container.bindValue('ai', ai)`.
 - `bindFakeAi(app, fake)`: `bindAi` alias; `container.bindValue('ai', fake)`.
 - `withFakeAi(app, fake, fn)`: `await bindFakeAi`, `try { await fn(fake) } finally { await resetAi(app) }`.
-- `withFakeConversationStore(app, store, fn)`: temporarily set `config.ai.conversations.store`, `try/finally` restore,
-  `await resetAi` so the manager rebuilds with the configured store. `conversationStoreContract` still applies to
-  `store`.
+- `withFakeConversationStore(app, store, fn)`: temporarily set `config.ai.conversations.store`, `try/finally`
+  restore. Call it **before** the `'ai'` manager is first resolved: the container caches the singleton and cannot
+  rebuild it, so an already-resolved manager keeps its original store. It does not reset `'ai'` (that would drop an
+  enclosing `withFakeAi` snapshot). `conversationStoreContract` still applies to `store`.
 - `resetAiForTest(app, options?)`: `await resetAi` + optional lazy `@adonisjs/core/test_utils`, `@japa/plugin-adonisjs`,
   `@adonisjs/lucid` / `@adonisjs/queue` hooks.
 

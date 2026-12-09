@@ -61,8 +61,8 @@ containerResolving(app, 'my.key', (resolved) => { /* ... */ })
 
 // override 'ai' (e.g. in tests) and restore:
 await bindAi(app, fakeManager)                            // snapshot original, then container.bindValue('ai', ...)
-await restoreAi(app)                                      // container.restore('ai') + container.restoreAll(); restore original
-await resetAi(app)                                        // restoreAi + clear snapshot
+await restoreAi(app)                                      // container.restore('ai'); restore original snapshot
+await resetAi(app)                                        // restoreAi (pops one snapshot)
 
 // run before app termination:
 terminating(app, async () => { /* ... */ })               // app.terminating(cb)
@@ -89,8 +89,9 @@ Services are also exposed by AdonisJS itself, usable directly when cleaner:
 >
 > `bindAi`, `restoreAi` and `resetAi` are async. `bindAi` snapshots the original `'ai'`
 > (whether it had a binding + its resolved value) before `container.bindValue('ai', ...)`;
-> `restoreAi` / `resetAi` always call `container.restore('ai')` + `container.restoreAll()` and
-> then restore the snapshot via `container.bindValue('ai', original)`.
+> `restoreAi` / `resetAi` call `container.restore('ai')` (`container.restoreAll()` only as a
+> fallback when `restore` is unavailable) and then restore the snapshot via
+> `container.bindValue('ai', original)`. Snapshots nest: each `bindAi` is restored by one reset.
 >
 > **Residual no-public-unbind note:** on `@adonisjs/fold`, `container.restore` /
 > `container.restoreAll` only clear swaps and `bindValue` has no public unbind. Restoring the

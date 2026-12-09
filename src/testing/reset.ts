@@ -4,7 +4,7 @@
  * This module is a thin re-export of the single snapshot-aware implementation in
  * `adonis-ai-kit/adonis` (`src/adonis/container.ts`): `bindAi` snapshots the original `'ai'`
  * binding before `container.bindValue('ai', ...)`, and `restoreAi` / `resetAi` call
- * `container.restore('ai')` + `container.restoreAll()` and re-bind the snapshotted original.
+ * `container.restore('ai')` (`container.restoreAll()` only as a fallback) and re-bind the snapshotted original.
  * `container.swap` is class-only in `@adonisjs/fold` and is **never** called on `'ai'`.
  *
  * `@adonisjs/fold` limitation: `bindValue` adds a `#bindingValues` entry and

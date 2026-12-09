@@ -54,7 +54,8 @@ These do not break the existing API, but they change observable behavior.
 `bindAi` / `restoreAi` / `resetAi` are **new in 1.6.0** (nothing to migrate). They are async and snapshot-aware:
 
 - `@adonisjs/fold` has no public unbind: `bindValue` adds an entry and `restore`/`restoreAll` only clear swaps. The original `'ai'` value is snapshotted and re-bound, but a binding created where none existed cannot be removed programmatically.
-- `restoreAll()` clears **every** swap in the container, not only the ones the kit created. If your test suite swaps other bindings, restore them yourself or use `withFakeAi`, which only touches `'ai'`.
+- `restoreAll()` is only a fallback for containers without `restore`: on `@adonisjs/fold` it clears **every** swap in the container, not only the ones the kit created. `restore('ai')` is used first, so unrelated swaps are left alone.
+- `withFakeConversationStore` must run **before** the `'ai'` manager is first resolved: the container caches the singleton and there is no public API to rebuild it.
 - `AiDefaults.conversation` is `Partial<ConversationCallOptions>`: a default conversation may carry only an `owner`. Narrow `defaults.conversation?.id` before use; the kit only forwards a conversation that has an `id`.
 
 ## New optional peer dependencies

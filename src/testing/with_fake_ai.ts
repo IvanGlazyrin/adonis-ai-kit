@@ -106,9 +106,15 @@ export async function withFakeAi<T>(
 }
 
 /**
- * Temporarily use `store` as `config.ai.conversations.store`, run `fn`, restore in `finally`, and reset the `'ai'`
- * binding so it rebuilds with the original store. `container.swap` is never called. The `conversationStoreContract`
- * suite still applies to `store`. No `app.env` / `app.metaFiles` / `app.errorHandler`.
+ * Temporarily use `store` as `config.ai.conversations.store`, run `fn`, restore in `finally`.
+ *
+ * Call it **before** the `'ai'` manager is first resolved: `@adonisjs/fold` caches the `'ai'` singleton and has
+ * no public API to rebuild it, so an already-resolved manager keeps its original store. It deliberately does not
+ * reset `'ai'`: `resetAi` would pop the snapshot of an enclosing `withFakeAi` and leave that callback running
+ * against the original manager.
+ *
+ * `container.swap` is never called. The `conversationStoreContract` suite still applies to `store`.
+ * No `app.env` / `app.metaFiles` / `app.errorHandler`.
  */
 export async function withFakeConversationStore<T>(
   app: unknown,
@@ -120,11 +126,9 @@ export async function withFakeConversationStore<T>(
 
   try {
     config?.set?.(CONVERSATION_STORE_CONFIG_KEY, store)
-    await resetAi(app) // clear any built `'ai'` so it rebuilds with the fake store
     return await fn(store)
   } finally {
     // restore `previous` when `hadStore`; otherwise clear/unset the key
     restoreConfig(config, CONVERSATION_STORE_CONFIG_KEY, snapshot)
-    await resetAi(app)
   }
 }

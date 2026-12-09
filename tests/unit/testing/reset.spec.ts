@@ -23,13 +23,13 @@ test.group('testing: AdonisJS reset', () => {
     assert.includeMembers(calls, ['bind:ai', 'restore:ai'])
   })
 
-  test('resetAi awaits container.restore("ai") and also issues restoreAll; restoreAll works alone', async ({ assert }) => {
+  test('resetAi uses container.restore("ai") first; restoreAll only as a fallback', async ({ assert }) => {
     const calls: string[] = []
     const appRestore = { container: { bindValue() {}, restore: (k: string) => calls.push(`restore:${k}`), restoreAll: () => calls.push('restoreAll') } } as any
     await testing.resetAi(appRestore)
     assert.include(calls, 'restore:ai')
-    // The single @adonisjs/fold implementation issues both: restore/restoreAll only clear swaps.
-    assert.include(calls, 'restoreAll')
+    // `restoreAll()` clears every swap in @adonisjs/fold, so it is not called when `restore` exists.
+    assert.notInclude(calls, 'restoreAll')
 
     const calls2: string[] = []
     const appFallback = { container: { bindValue() {}, restoreAll: () => calls2.push('restoreAll') } } as any

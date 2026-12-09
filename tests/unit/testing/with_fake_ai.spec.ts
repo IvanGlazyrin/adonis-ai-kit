@@ -25,7 +25,21 @@ test.group('testing: withFakeAi', () => {
     })
 
     assert.equal(result, 42)
-    assert.deepEqual(events, ['bind:ai', 'fn', 'restore:ai', 'restoreAll'])
+    // `restore('ai')` is enough; `restoreAll()` (which clears unrelated swaps) is only a fallback.
+    assert.deepEqual(events, ['bind:ai', 'fn', 'restore:ai'])
+  })
+
+  test('withFakeAi falls back to restoreAll when restore is unavailable', async ({ assert }) => {
+    const events: string[] = []
+    const app = {
+      container: {
+        bindValue: (k: string) => events.push(`bind:${k}`),
+        restoreAll: () => events.push('restoreAll'),
+      },
+    } as any
+
+    await testing.withFakeAi(app, { fake: true }, async () => {})
+    assert.include(events, 'restoreAll')
   })
 
   test('withFakeAi restores in finally on throw', async ({ assert }) => {

@@ -273,8 +273,11 @@ interface AiBindingSnapshot {
   original: { ok: boolean; value?: unknown }
 }
 
-/** Original `'ai'` snapshots keyed by container, so `restoreAi`/`resetAi` can restore them. */
-const aiBindingSnapshots = new WeakMap<object, AiBindingSnapshot>()
+/**
+ * Original `'ai'` snapshots keyed by container, as a stack: nested `bindAi` calls (for example
+ * `withFakeAi` inside another `withFakeAi`) each restore only their own snapshot.
+ */
+const aiBindingSnapshots = new WeakMap<object, AiBindingSnapshot[]>()
 
 /** In-flight `bindAi` promises keyed by container, so `restoreAi`/`resetAi` can await them. */
 const aiBindingPending = new WeakMap<object, Promise<void>>()
@@ -307,7 +310,9 @@ export function bindAi(app: unknown, ai: unknown): Promise<void> {
         original = { ok: false }
       }
     }
-    aiBindingSnapshots.set(key, { hadBinding, original })
+    const stack = aiBindingSnapshots.get(key) ?? []
+    stack.push({ hadBinding, original })
+    aiBindingSnapshots.set(key, stack)
     containerBindValue(app, AI_CONTAINER_KEY, ai)
   })()
   aiBindingPending.set(key, pending)
@@ -321,9 +326,10 @@ export function bindAi(app: unknown, ai: unknown): Promise<void> {
 /**
  * Restore the original `'ai'` binding.
  *
- * Always calls `container.restore('ai')` + `container.restoreAll()` (removes swaps; no-op when
- * there is nothing to restore). Then restores the snapshot taken by `bindAi`: re-binds the
- * original `'ai'` value via `container.bindValue('ai', original)`.
+ * Calls `container.restore('ai')` (removes swaps; no-op when there is nothing to restore);
+ * `container.restoreAll()` only as a fallback when `restore` is unavailable, because on
+ * `@adonisjs/fold` it clears every swap, including unrelated ones. Then restores the snapshot
+ * taken by `bindAi`: re-binds the original `'ai'` value via `container.bindValue('ai', original)`.
  *
  * Residual no-public-unbind note: on `@adonisjs/fold`, `bindValue` adds a `#bindingValues` entry
  * and `restore`/`restoreAll` only clear `#swaps`, and there is no public unbind. Restoring the
@@ -344,15 +350,23 @@ export async function restoreAi(app: unknown): Promise<void> {
       // ignore failed bind; still restore
     }
   }
+  let restored = false
   try {
-    container.restore?.(AI_CONTAINER_KEY)
+    if (typeof container.restore === 'function') {
+      container.restore(AI_CONTAINER_KEY)
+      restored = true
+    }
   } catch {
     // ignore
   }
-  try {
-    container.restoreAll?.()
-  } catch {
-    // ignore
+  // `@adonisjs/fold` `restoreAll()` clears EVERY swap, including unrelated ones from other packages.
+  // It is only a fallback for containers without `restore`.
+  if (!restored) {
+    try {
+      container.restoreAll?.()
+    } catch {
+      // ignore
+    }
   }
   restoreOriginalAi(container)
 }
@@ -363,14 +377,14 @@ export async function restoreAi(app: unknown): Promise<void> {
  */
 export async function resetAi(app: unknown): Promise<void> {
   await restoreAi(app)
-  aiBindingSnapshots.delete(snapshotKey(aiContainer(app)))
 }
 
 /** Re-bind the snapshotted original `'ai'` value if we captured one. */
 function restoreOriginalAi(container: AiContainer): void {
   const key = snapshotKey(container)
-  const snapshot = aiBindingSnapshots.get(key)
-  aiBindingSnapshots.delete(key)
+  const stack = aiBindingSnapshots.get(key)
+  const snapshot = stack?.pop()
+  if (stack && stack.length === 0) aiBindingSnapshots.delete(key)
   if (!snapshot) return
   if (snapshot.hadBinding && snapshot.original.ok) {
     try {
