@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from '@japa/runner'
 import {
@@ -54,11 +54,21 @@ test('AI_CONFIG_META_FILE is the kit config file', ({ assert }) => {
   assert.equal(AI_CONFIG_META_FILE, './config/ai.ts')
 })
 
-test('AiProvider does not watch files itself; HMR is AdonisJS-owned metaFiles', ({ assert }) => {
-  const source = readFileSync(join(process.cwd(), 'providers', 'ai_provider.ts'), 'utf-8')
-  // AdonisJS `node ace serve --hmr` watches `app.rcFile.metaFiles`; the kit adds no watcher.
-  assert.notInclude(source, 'fs.watch')
-  assert.notInclude(source, 'watchFile')
-  assert.notInclude(source, "node:fs")
-  assert.notInclude(source, 'app.metaFiles')
+test('the kit never watches files itself; HMR is AdonisJS-owned metaFiles', ({ assert }) => {
+  // Repo-wide invariant instead of a brittle check of one file's exact text: no watcher anywhere in the
+  // package source, and `app.metaFiles` is never read (only `app.rcFile.metaFiles`).
+  const files = ['src', 'providers'].flatMap((dir) =>
+    readdirSync(join(process.cwd(), dir), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => join(process.cwd(), dir, file))
+  )
+  assert.isAtLeast(files.length, 1)
+
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '') // block comments
+      .replace(/^\s*\/\/.*$/gm, '') // line comments
+    assert.notMatch(source, /\bwatch(File)?\s*\(/, `${file} must not watch files`)
+    assert.notMatch(source, /\bapp\.metaFiles\b/, `${file} must use app.rcFile.metaFiles`)
+  }
 })
