@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import AiProvider from '../../../providers/ai_provider.js'
+import AiProvider, { resolveAiConfig } from '../../../providers/ai_provider.js'
 
 test('provider exposes AdonisJS lifecycle hooks', ({ assert }) => {
   const provider = new (AiProvider as any)({} as any)
@@ -173,4 +173,25 @@ test('start never registers transmit routes; boot owns the explicit opt-in and w
   const warmupApp = { ...app, getMode: () => 'warmup' }
   await new AiProvider(warmupApp, { transmit: { registerRoutes: true } }).boot()
   assert.notInclude(made, 'transmit')
+})
+
+test('resolveAiConfig surfaces a configProvider failure instead of an empty fallback', async ({ assert }) => {
+  const app = {
+    config: {
+      get: () => ({
+        type: 'provider',
+        resolver: async () => {
+          throw new Error('boom from config/ai.ts')
+        },
+      }),
+    },
+  } as any
+
+  await assert.rejects(() => resolveAiConfig(app), /boom from config\/ai\.ts/)
+})
+
+test('resolveAiConfig keeps a plain config object', async ({ assert }) => {
+  const config = { default: 'openai', providers: { openai: { driver: 'openai' } } }
+  const app = { config: { get: () => config } } as any
+  assert.deepEqual(await resolveAiConfig(app), config)
 })

@@ -103,6 +103,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `AiConfig.transmit` is declared (`boolean | AiTransmitConfig`), so `defineConfig({ transmit: true })` and `transmit: { channelFor, registerRoutes, routeHandlerModifier }` typecheck as shown in `docs/guide/transmit.md`; `AiProvider.transmitOption()` still reads `ai.transmit` (constructor option wins).
+- `resolveAiConfig()` no longer swallows a failing `configProvider` resolver: a throwing `config/ai.ts` raises instead of booting an empty `{ default: 'openai', providers: {} }` config.
+- `@vinejs/vine` is declared as an optional peer (metadata only; the kit does not import it), matching the plan's optional-peer list.
+- `docs/guide/configuration.md` documents the full `conversations` options and `transmit`; `docs/guide/upgrade-1.6.0.md` lists only actual type-level breaks (`EventSink.emit` widening, new `AiEvent` members) and moves the new 1.6.0 APIs (`bindAi`/`restoreAi`/`resetAi`, `AiDefaults.conversation`) to caveats instead of describing them as 1.5.0 breaking changes.
 - `bindAi` / `restoreAi` / `resetAi` restoration on real `@adonisjs/fold`: `bindAi` (now async) snapshots the original `'ai'` (hadBinding + resolved value) before `container.bindValue('ai', ...)`; `restoreAi` / `resetAi` (now async) still call `container.restore('ai')` + `container.restoreAll()` and restore the original value via `container.bindValue('ai', original)`. `container.swap` stays class-only; `'ai'` is never swapped. Residual no-public-unbind on `@adonisjs/fold` documented.
 - `AiProvider.shutdown()` provider-level once guard: AdonisJS runs `app.terminating` hooks then provider `shutdown`, so `AiManager.shutdown()` (and `config.languageModels.shutdown()`) no longer runs twice.
 - `AiProvider.start()` only marks `app.terminating` registered inside `typeof app.terminating === 'function'`, and uses `isWarmup(app)` once (no redundant `app.getMode?.() === 'warmup'`; `appMode` is fault-tolerant).

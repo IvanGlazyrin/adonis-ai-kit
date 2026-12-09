@@ -162,6 +162,7 @@
     "@gitlab/gitlab-ai-provider": "*",
     "@mcpc-tech/acp-ai-provider": ">=0.1.0",
     "@openrouter/ai-sdk-provider": "*",
+    "@vinejs/vine": "*",
     "ai": "^7.0.137",
     "zod": "^3.25.76 || ^4.1.8"
   },
@@ -218,6 +219,9 @@
       "optional": true
     },
     "@japa/plugin-adonisjs": {
+      "optional": true
+    },
+    "@vinejs/vine": {
       "optional": true
     },
     "@ai-sdk/amazon-bedrock": {

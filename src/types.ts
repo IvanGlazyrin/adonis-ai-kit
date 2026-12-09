@@ -186,6 +186,16 @@ export interface CatalogConfig {
   ttlMs?: number
 }
 
+/** `AiConfig.transmit`: optional `@adonisjs/transmit` wiring for `AiProvider`. */
+export interface AiTransmitConfig {
+  /** Which channel an event goes to. `null` / `undefined` / `''` skips a given event. Default `'ai'`. */
+  channelFor?: string | ((event: AiEvent) => string | null | undefined)
+  /** Register `@adonisjs/transmit` `__transmit/*` routes in `AiProvider.boot()`. Default `false`. */
+  registerRoutes?: boolean
+  /** Optional `Route` modifier passed to `transmit.registerRoutes(...)`. */
+  routeHandlerModifier?: (route: any) => void
+}
+
 export interface AiConfig {
   /**
    * Default provider key (e.g. 'openai')
@@ -301,6 +311,12 @@ export interface AiConfig {
     /** The clock for expiry. Default: the current time. */
     now?: () => Date
   }
+  /**
+   * Optional `@adonisjs/transmit` wiring for `AiProvider` (`adonisTransmitObserver`). Also settable with the
+   * provider constructor option (`new AiProvider(app, { transmit })`); the constructor option wins.
+   * `true` enables the observer on the default `'ai'` channel. Requires the optional `@adonisjs/transmit` peer.
+   */
+  transmit?: boolean | AiTransmitConfig
 }
 
 /**

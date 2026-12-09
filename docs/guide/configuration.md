@@ -63,9 +63,10 @@ export default defineConfig({
 | `fetch` / `timeoutMs` | Custom `fetch` transport (e.g. an undici proxy dispatcher) and timeout in ms (default `180_000`) for SDK providers, `models.dev` catalog downloads, and `LanguageModelFactory` |
 | `acp` | Default `permissionPolicy`, `inheritEnv`, `shareDriver`, and `env` for ACP drivers created lazily by `LanguageModelFactory` |
 | `jsonRecovery` | Default `jsonRecovery` flag for calls that pass `schema` (default `false`) |
-| `conversations` | `{ store }`, a `ConversationStore` (default: in memory) |
+| `conversations` | `store` (a `ConversationStore`, `'memory'`, or `'lucid'`), `durable`, `connection`, `conversationsTable`, `messagesTable` (default: in memory; `'lucid'`/`durable` auto-wires `LucidConversationStore` when `@adonisjs/lucid` is present; see [Lucid persistence](/guide/lucid)) |
 | `mcp` | MCP servers whose tools are registered in the `ToolRegistry` |
 | `approvals` | `mode`, `secret`, `ttlMs`, `allowVolatileStore` for `ask` tools |
+| `transmit` | Optional `@adonisjs/transmit` wiring: `true` or `{ channelFor, registerRoutes, routeHandlerModifier }` (see [Realtime Transmit](/guide/transmit)); also settable with `new AiProvider(app, { transmit })` |
 
 ---
 

@@ -1,5 +1,5 @@
 import { type ApplicationService } from '@adonisjs/core/types'
-import type { AiConfig } from '../src/types.js'
+import type { AiConfig, AiTransmitConfig } from '../src/types.js'
 import type { AiManager } from '../src/ai_manager.js'
 import type { AiEvent } from '../src/events/types.js'
 import type { AiObserver } from '../src/events/types.js'
@@ -7,11 +7,14 @@ import type { AiTransmitChannelFor, AiTransmitRouteHandlerModifier } from '../sr
 import type { DbLlmConfigService, UserLlmDbLike } from '../src/lucid/user_model_resolver.js'
 import { isWarmup, inTest, terminating, configGet, containerConditionalBinding } from '../src/adonis/index.js'
 
-/** Optional `@adonisjs/transmit` wiring for `AiProvider`. Disabled by default. */
-export interface AiTransmitProviderOptions {
+/**
+ * Optional `@adonisjs/transmit` wiring for `AiProvider`. Disabled by default.
+ * Extends `AiConfig.transmit` (`AiTransmitConfig`), narrowing `routeHandlerModifier` to AdonisJS `Route`.
+ */
+export interface AiTransmitProviderOptions extends AiTransmitConfig {
   /** Which channel an event goes to. `null` / `undefined` / `''` skips a given event. Default `'ai'`. */
   channelFor?: AiTransmitChannelFor
-  /** Register `@adonisjs/transmit` `__transmit/*` routes in `start()`. Default `false`; app-owned `start/routes`. */
+  /** Register `@adonisjs/transmit` `__transmit/*` routes in `boot()`. Default `false`; app-owned `start/routes`. */
   registerRoutes?: boolean
   /** Optional `Route` modifier passed to `transmit.registerRoutes(routeHandlerModifier)`. */
   routeHandlerModifier?: AiTransmitRouteHandlerModifier
@@ -246,19 +249,18 @@ export default class AiProvider {
   }
 }
 
-/** Read `app.config`'s `ai`, resolving an AdonisJS `configProvider` if one was used (`defineAiConfigProvider`). */
-async function resolveAiConfig(app: ApplicationService): Promise<AiConfig> {
+/**
+ * Read `app.config`'s `ai`, resolving an AdonisJS `configProvider` if one was used (`defineAiConfigProvider`).
+ * A throwing `config/ai.ts` propagates: it is never replaced by an empty fallback config.
+ */
+export async function resolveAiConfig(app: ApplicationService): Promise<AiConfig> {
   const fallback: AiConfig = { default: 'openai', providers: {} }
   const raw = configGet<AiConfig>(app, 'ai', fallback) ?? fallback
   // `configProvider.create(...)` value (not auto-resolved): resolve it with `@adonisjs/core` `configProvider`.
   if (raw && typeof raw === 'object' && (raw as { type?: unknown }).type === 'provider' && typeof (raw as { resolver?: unknown }).resolver === 'function') {
-    try {
-      const { configProvider } = await import('@adonisjs/core')
-      const resolved = await configProvider.resolve(app, raw)
-      return (resolved as AiConfig | null) ?? fallback
-    } catch {
-      return fallback
-    }
+    const { configProvider } = await import('@adonisjs/core')
+    const resolved = await configProvider.resolve(app, raw)
+    return (resolved as AiConfig | null) ?? fallback
   }
   return raw
 }
