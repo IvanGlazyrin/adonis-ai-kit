@@ -208,8 +208,8 @@ replaced. All existing `StreamAIOptions` keep working:
 - `mode: 'events'`, `mode: 'sse'`, `mode: 'text'`, SSE keep-alive `: ping`, error events, `Content-Type`, `X-Accel-Buffering`.
 
 ```ts
-response.streamAI(await ai.streamText('Write a tagline'), { mode: 'sse' })
-response.streamAI(await ai.streamText('Write a tagline'), { mode: 'events', event: 'message', heartbeatMs: 15_000 })
-response.streamAI(await ai.streamText('Write a tagline'), { mode: 'text', headers: { 'X-Accel-Buffering': 'no' } })
-response.streamAI(await ai.streamText('Write a tagline'), { mode: 'ui', onError(error) { console.error(error) } })
+response.streamAI(await ai.streamText({ prompt: 'Write a tagline' }), { mode: 'sse' })
+response.streamAI(await ai.streamText({ prompt: 'Write a tagline' }), { mode: 'events', event: 'message', heartbeatMs: 15_000 })
+response.streamAI(await ai.streamText({ prompt: 'Write a tagline' }), { mode: 'text', headers: { 'X-Accel-Buffering': 'no' } })
+response.streamAI(await ai.streamText({ prompt: 'Write a tagline' }), { mode: 'ui', onError(error) { console.error(error) } })
 ```

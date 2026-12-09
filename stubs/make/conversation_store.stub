@@ -14,7 +14,7 @@ import type {
  *
  * Implement persistence. durable MUST be true for approvals.mode = 'resumable'.
  * Every method that takes an owner must treat a conversation of another owner as absent; the kit re-checks.
- * Run conversationStoreContract(() => new {{ className }}(), test) from adonis-ai-kit/testing to verify.
+ * Run conversationStoreContract(() => new {{ className }}()) from adonis-ai-kit/testing to verify.
  * Throw ConversationConflictError on stale expectedVersion; ConversationNotFoundError for unknown / other-owner.
  *
  * Wire it in config/ai.ts: conversations: { store: new {{ className }}() }.

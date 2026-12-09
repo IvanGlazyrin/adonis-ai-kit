@@ -24,7 +24,7 @@ This installs the package and runs its configure hook, which:
 2. adds `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and a generated 32-byte `AI_APPROVAL_SECRET` to `.env` (the secret is omitted from `.env.example`), and their `Env.schema.string.optional()` validation to `start/env.ts`;
 3. creates `config/ai.ts` with an OpenAI provider, a commented-out Anthropic one, approvals and conversations. An existing `config/ai.ts` is never overwritten;
 4. adds `./config/ai.ts` to `metaFiles` (`reloadServer: true`) so `node ace serve --hmr` reloads when the config changes;
-5. asks whether to publish the conversations and `llm_cost_records` migrations (only if you use `@adonisjs/lucid`).
+5. always asks whether to publish the conversations and `llm_cost_records` migrations (publishing them needs `@adonisjs/lucid`; with `@adonisjs/queue` installed it also registers `@adonisjs/queue/commands`).
 
 Next: [Configuration](./configuration.md), then [Quick start: your first result](./quick-start.md).
 

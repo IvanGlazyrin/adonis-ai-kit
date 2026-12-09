@@ -78,7 +78,7 @@ node ace ai:migrate
 
 `commandName='make:conversation-store'`, `startApp: false`. Scaffold `app/ai/conversation_stores/<snake_case>_conversation_store.ts` from `stubs/make/conversation_store.stub` via `makeUsingStub`.
 
-Generated class implements `ConversationStore` (`adonis-ai-kit/conversations`): `durable`, `create`, `load`, `append`, `list`, `delete`; `ConversationChange`, `ConversationPage`, `ConversationListResult`, `ConversationRecord`, `JsonValue`; owner-scoping; compare-and-set `expectedVersion` (`ConversationConflictError`, `ConversationNotFoundError`, `ConversationCorruptError`). `durable=true` is required for `approvals.mode='resumable'`. Verify with **`conversationStoreContract(() => new X(), test)`** (`adonis-ai-kit/testing`). See [Conversations](./conversations.md).
+Generated class implements `ConversationStore` (`adonis-ai-kit/conversations`): `durable`, `create`, `load`, `append`, `list`, `delete`; `ConversationChange`, `ConversationPage`, `ConversationListResult`, `ConversationRecord`, `JsonValue`; owner-scoping; compare-and-set `expectedVersion` (`ConversationConflictError`, `ConversationNotFoundError`, `ConversationCorruptError`). `durable=true` is required for `approvals.mode='resumable'`. Verify with **`conversationStoreContract(() => new X())`** (`adonis-ai-kit/testing`). See [Conversations](./conversations.md).
 
 ---
 

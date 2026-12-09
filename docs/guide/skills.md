@@ -15,8 +15,7 @@ resources/
   agent-skills/         # skills
     jwt-security.md
     gdpr-compliance.md
-    house-style/
-      README.md
+    house-style.md
 ```
 
 The directory is `agentSkillsDir` in `config/ai.ts`:
@@ -31,7 +30,7 @@ export default defineConfig({
 })
 ```
 
-A skill name in a manifest is the file name without `.md` (`jwt-security`), or the directory name when the skill is a folder with a `README.md`.
+A skill name in a manifest is the file name without `.md` (`jwt-security` resolves `jwt-security.md`). A name with a slash resolves relative to the skills directory (`team/style` resolves `team/style.md`).
 
 ---
 

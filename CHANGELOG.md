@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `AgentRunner.resume()` now delegates to `ai.conversations.resolveApprovals` / `resume` instead of only emitting approval events and starting a new turn; `approval:decided` / `approval:resumed` are emitted after the call succeeds.
+- Nested `bindAi` / `withFakeAi` snapshots are a stack: each restores its own `'ai'` in order. `restoreAi` / `resetAi` call `container.restore('ai')` first; `container.restoreAll()` is a fallback only when `restore` is unavailable, so unrelated swaps are not cleared.
+- `withFakeConversationStore` no longer resets `'ai'` (which dropped an enclosing `withFakeAi` snapshot) and documents that it must run before the manager is first resolved.
+- `serializeAs` serializes repeated shared object references (cycle detection is per branch, not global).
+- A failing post-call accounting step no longer leaves `stream.consume()`'s cost/usage promises unsettled.
+- Queue jobs forward the worker abort signal (`this.signal`) to the AI call.
+
 ### Changed
 
 - Skills have their own docs page, [Agent Skills](docs/guide/skills.md) (sidebar: Agents & Workflows), instead of only a subsection of Agents & Manifests: directory layout, file format, manifest usage, eager vs on-demand loading, `loadSkill` rules, limits and safety.

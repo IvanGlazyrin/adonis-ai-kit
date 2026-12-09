@@ -120,7 +120,7 @@ if (shouldRetryAgentJob(error)) {
 
 ```ts
 import { ResumeApprovalsJob, type ResumeApprovalsJobPayload } from 'adonis-ai-kit/queue'
-import type { ApprovalDecision } from 'adonis-ai-kit/approvals'
+import type { ApprovalDecision } from 'adonis-ai-kit'
 import type { ResumeCallOptions } from 'adonis-ai-kit/conversations'
 
 const decisions: ApprovalDecision[] = [{ approvalId: 'approval-1', approved: true, reason: 'ok' }]

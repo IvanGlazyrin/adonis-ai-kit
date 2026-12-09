@@ -1,6 +1,6 @@
 # Approvals & secrets
 
-Human approval of `ask` tools (see `adonis-ai-kit/approvals`, `approvals.mode`, `approvals.secret`).
+Human approval of `ask` tools (see `approvals.mode`, `approvals.secret`; the types are exported from `adonis-ai-kit`).
 
 ## `approvals.mode`
 
