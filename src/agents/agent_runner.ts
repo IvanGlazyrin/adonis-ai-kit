@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import type { ApprovalDecision, ApprovalMode, PendingApproval } from '../approvals/types.js'
 import type { CallBudget } from '../budget/call_budget.js'
 import type { ConversationCallOptions } from '../conversations/types.js'
+import type { ResumeCallOptions } from '../conversations/conversations.js'
 import { emitAiEvent, type AiAgentEvent, type AiAgentEventBase } from '../events/agent_events.js'
 import type { AiEvent, AiObserver } from '../events/types.js'
 import { classifyErrorClass } from '../error_classifier.js'
@@ -33,6 +34,16 @@ export interface AgentManagerClient {
   getDefaults?(): AiDefaults
   /** The manager-level observer raw `ai:*` events go to; agent events fall back to it. */
   getObserver?(): AiObserver | undefined
+  /** Conversation API (`AiManager` / `ScopedAiManager`), used by `resume()`. */
+  readonly conversations?: {
+    resolveApprovals(
+      id: string,
+      owner: string,
+      decisions: ApprovalDecision[],
+      callOptions?: ResumeCallOptions
+    ): Promise<GenerateTextResult>
+    resume(id: string, owner: string, callOptions?: ResumeCallOptions): Promise<GenerateTextResult>
+  }
   generateText<T>(
     options: GenerateTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
   ): Promise<GenerateTextResult<T> & { output: T }>
@@ -444,16 +455,41 @@ export class AgentRunner {
   }
 
   /**
-   * Resumes a run paused at an `ask` tool / a pending approval. `decisions` are recorded as `approval:decided`,
-   * then `approval:resumed` is emitted and the run continues (pass a `conversation` to re-open stored approvals).
+   * Resumes a conversation paused at an `ask` tool by delegating to the conversation API
+   * (`ai.conversations.resolveApprovals` when there are `decisions`, `ai.conversations.resume` otherwise),
+   * then emits `approval:decided` per decision and `approval:resumed`.
+   *
+   * Requires `conversation: { id, owner }` (from the call or the scoped defaults). The prompt/messages are not
+   * used by a resumed step: only the remaining call options are forwarded.
    */
   async resume(
-    promptOrOptions: string | GenerateTextOptions,
+    promptOrOptions: string | GenerateTextOptions = {},
     decisions: ApprovalDecision[] = []
   ): Promise<GenerateTextResult> {
     const baseOpts: GenerateTextOptions =
-      typeof promptOrOptions === 'string' ? { prompt: promptOrOptions } : ({ ...promptOrOptions } as GenerateTextOptions)
+      typeof promptOrOptions === 'string' ? { prompt: promptOrOptions } : { ...promptOrOptions }
     const conversation = this.conversationFor(baseOpts)
+    if (!conversation?.id || !conversation.owner) {
+      throw new AiException('resume needs conversation: { id, owner }', 'E_AI_INVALID_ARGUMENT')
+    }
+    const conversations = this.manager.conversations
+    if (!conversations) {
+      throw new AiException('resume needs a manager with conversations', 'E_AI_CONFIG_ERROR')
+    }
+
+    const {
+      prompt: _prompt,
+      messages: _messages,
+      conversation: _conversation,
+      approvals: _approvals,
+      ...callOptions
+    } = baseOpts
+
+    const result =
+      decisions.length > 0
+        ? await conversations.resolveApprovals(conversation.id, conversation.owner, decisions, callOptions)
+        : await conversations.resume(conversation.id, conversation.owner, callOptions)
+
     const runId = randomUUID()
     const ref = this.agentRef(runId, runId, conversation)
     for (const decision of decisions) {
@@ -466,7 +502,7 @@ export class AgentRunner {
       })
     }
     await this.emitAgent({ type: 'approval:resumed', ...ref })
-    return this.run(baseOpts)
+    return result
   }
 
   // --- agent event emission -------------------------------------------------

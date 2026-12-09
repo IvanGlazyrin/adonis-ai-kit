@@ -24,7 +24,7 @@ Existing `ai:call:*`, `ai:attempt:started`, `ai:step:finished`, `ai:fallback`, `
 
 `AgentRunner` emits agent-pipeline events to an optional `observer?: AiObserver`. A scoped runner
 (`agent.scoped(...)`, `ai.withDefaults(...).agent(...)`, `ScopedAiManager`) emits too; `ScopedAiManager.withDefaults`
-precedence is unchanged. `resume()` emits `approval:resumed` (and `approval:decided` for decisions passed in).
+precedence is unchanged. `resume()` delegates to `ai.conversations.resolveApprovals` / `resume`, then emits `approval:decided` for each decision and `approval:resumed`.
 
 | Event | Emitted name | When |
 | :--- | :--- | :--- |

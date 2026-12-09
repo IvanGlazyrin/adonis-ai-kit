@@ -228,25 +228,70 @@ test.group('AgentRunner agent events', () => {
     assert.include(events.map((e) => e.type), 'agent:finished')
   })
 
-  test('resume() emits approval:resumed (+ approval:decided) then runs', async ({ assert }) => {
+  test('resume() delegates to conversations.resolveApprovals and emits approval events', async ({ assert }) => {
     const { events, observer } = collector()
-    const runner = new AgentRunner(stubManager(result()), agentConfig(), { observer })
+    const calls: Array<{ method: string; id?: string; owner?: string; decisions?: unknown }> = []
+    const manager = {
+      ...stubManager(result()),
+      conversations: {
+        async resolveApprovals(id: string, owner: string, decisions: unknown) {
+          calls.push({ method: 'resolveApprovals', id, owner, decisions })
+          return result()
+        },
+        async resume() {
+          throw new Error('not used')
+        },
+      },
+    } as unknown as AgentManagerClient
+    const runner = new AgentRunner(manager, agentConfig(), { observer })
 
     await runner.resume(
       { prompt: 'continue', conversation: { id: 'conv-1', owner: 'user:42' } },
       [{ approvalId: 'ap-1', approved: true }]
     )
 
+    assert.lengthOf(calls, 1)
+    assert.equal(calls[0].method, 'resolveApprovals')
+    assert.equal(calls[0].id, 'conv-1')
+    assert.equal(calls[0].owner, 'user:42')
     const types = events.map((e) => e.type)
     assert.include(types, 'approval:decided')
     assert.include(types, 'approval:resumed')
-    assert.include(types, 'agent:started')
+    assert.notInclude(types, 'agent:started')
     const resumed = events.find((e) => e.type === 'approval:resumed')!
     assert.equal(resumed.conversationId, 'conv-1')
     assert.equal(resumed.owner, 'user:42')
     const decided = events.find((e) => e.type === 'approval:decided')!
     assert.equal((decided as any).approvalId, 'ap-1')
     assert.equal((decided as any).approved, true)
+  })
+
+  test('resume() without decisions delegates to conversations.resume', async ({ assert }) => {
+    const { observer } = collector()
+    const calls: string[] = []
+    const manager = {
+      ...stubManager(result()),
+      conversations: {
+        async resolveApprovals() {
+          throw new Error('not used')
+        },
+        async resume(id: string, owner: string) {
+          calls.push(`${id}:${owner}`)
+          return result()
+        },
+      },
+    } as unknown as AgentManagerClient
+
+    await new AgentRunner(manager, agentConfig(), { observer }).resume({
+      conversation: { id: 'conv-2', owner: 'user:7' },
+    })
+
+    assert.deepEqual(calls, ['conv-2:user:7'])
+  })
+
+  test('resume() requires a conversation', async ({ assert }) => {
+    const runner = new AgentRunner(stubManager(result()), agentConfig(), {})
+    await assert.rejects(() => runner.resume({ prompt: 'continue' }), /conversation/)
   })
 })
 
