@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import type { ApprovalDecision, ApprovalMode, PendingApproval } from '../approvals/types.js'
 import type { CallBudget } from '../budget/call_budget.js'
 import type { ConversationCallOptions } from '../conversations/types.js'
-import { emitAiEvent, type AiAgentEvent } from '../events/agent_events.js'
+import { emitAiEvent, type AiAgentEvent, type AiAgentEventBase } from '../events/agent_events.js'
 import type { AiEvent, AiObserver } from '../events/types.js'
 import { classifyErrorClass } from '../error_classifier.js'
 import { sanitizeModelTestError } from '../models/test_model.js'
@@ -66,13 +66,7 @@ function keepAgentPrompt(prepareStep: PrepareStepFunction<ToolSet> | undefined):
 }
 
 /** Fields every agent-pipeline event carries. */
-interface AgentEventRef {
-  callId: string
-  agentName: string
-  runId: string
-  conversationId?: string
-  owner?: string
-}
+type AgentEventRef = AiAgentEventBase
 
 const STRICTNESS: Record<ToolPermission, number> = { allow: 0, ask: 1, deny: 2 }
 

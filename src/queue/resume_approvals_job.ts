@@ -4,7 +4,7 @@ import type {
   ScheduleBuilder as AdonisQueueScheduleBuilder,
 } from '@adonisjs/queue'
 import type { JobOptions as AdonisQueueJobOptions } from '@adonisjs/queue/types'
-import { APPROVAL_SECRET_MIN_BYTES, ApprovalSecret } from '../approvals/secret.js'
+import { requireApprovalSecret } from '../approvals/secret.js'
 import type { ApprovalDecision, ApprovalMode } from '../approvals/types.js'
 import { ConversationConflictError } from '../conversations/errors.js'
 import type { ConversationStore } from '../conversations/types.js'
@@ -13,6 +13,7 @@ import { containerMake } from '../adonis/index.js'
 import { AiException } from '../errors.js'
 import type { GenerateTextResult } from '../types.js'
 import { QueueJobBase, invalidArgument, type QueueJobContext, type QueueJobOptions } from './queue_job.js'
+import { loadAdonisApp } from './app.js'
 
 /**
  * JSON-serializable subset of kit `ResumeCallOptions`. Functions, Zod schemas, tools, `prepareStep`, `repairToolCall`,
@@ -233,20 +234,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+/** Reuses kit validation (>= 32 bytes, `ApprovalSecret` / `@poppinss/utils` `Secret`); never logs the value. */
 function hasApprovalSecret(secret: unknown): boolean {
-  if (secret instanceof ApprovalSecret) return true
-  if (secret === undefined || secret === null || secret === '') return false
-  if (typeof secret === 'string') return Buffer.byteLength(secret, 'utf8') >= APPROVAL_SECRET_MIN_BYTES
-  if (secret instanceof Uint8Array) return secret.byteLength >= APPROVAL_SECRET_MIN_BYTES
-  // `@poppinss/utils` `Secret` / `release()` / `reveal()` are accepted by kit approval helpers.
-  if (typeof secret === 'object') {
-    const obj = secret as { release?: () => unknown; reveal?: () => unknown }
-    if (typeof obj.release === 'function' || typeof obj.reveal === 'function') return true
+  try {
+    requireApprovalSecret(secret)
+    return true
+  } catch {
+    return false
   }
-  return false
-}
-
-async function loadAdonisApp(): Promise<unknown> {
-  const mod = (await import('@adonisjs/core/services/app')) as { default: unknown }
-  return mod.default
 }

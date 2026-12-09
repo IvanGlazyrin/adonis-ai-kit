@@ -10,7 +10,7 @@ export interface ModelResolver {
 }
 
 export interface CatalogModelResolverOptions {
-  catalog: { load(): Promise<ModelsDevCatalog> }
+  catalog: { load(): Promise<ModelsDevCatalog>; resetCache?: () => void }
   /** Model reference used when `resolve()` is called without one. */
   defaultModelRef?: () => string | undefined
   /** Provider to use for refs that are not provider-prefixed. */
@@ -28,39 +28,41 @@ function firstEnvValue(envNames: string[]): string | undefined {
   return undefined
 }
 
-/** Registered resolver instances, so `CatalogModelResolver.invalidateCache()` can reach them. */
-const cacheRegistry = new Set<CatalogModelResolver>()
-/** Timestamp of the last `invalidateCache()` call; informational. */
-let invalidatedAt = 0
-
-/** Monotonic counter bumped by `CatalogModelResolver.invalidateCache()`. */
-export function catalogCacheInvalidatedAt(): number {
-  return invalidatedAt
-}
+/**
+ * Live resolver instances, weakly held so a long-lived process that creates many
+ * resolvers does not leak them. Dead references are pruned on invalidation.
+ */
+const cacheRegistry = new Set<WeakRef<CatalogModelResolver>>()
 
 export class CatalogModelResolver implements ModelResolver {
   /**
    * Invalidates any cached catalog data for resolvers created by this kit. `CatalogModelResolver` reads through to
    * `options.catalog.load()` on every `resolve`, but the underlying `ModelsDevSource` keeps its own in-memory/disk
-   * cache; this clears the kit-level memo registry. Pair with `ModelsDevSource.resetCache()` / `refresh()`
+   * cache; this resets every live resolver's catalog source. Pair with `ModelsDevSource.refresh()`
    * (e.g. `ai:sync-catalog`). Never throws.
    */
   static invalidateCache(): void {
-    invalidatedAt = Date.now()
-    // Best-effort: reset any cacheable underlying catalog source (e.g. `ModelsDevSource.resetCache`).
-    for (const resolver of cacheRegistry) {
-      const catalog = (resolver as unknown as { options?: { catalog?: { resetCache?: () => void } } }).options?.catalog
-      try {
-        catalog?.resetCache?.()
-      } catch {
-        // never throw
+    for (const ref of cacheRegistry) {
+      const resolver = ref.deref()
+      if (!resolver) {
+        cacheRegistry.delete(ref)
+        continue
       }
+      resolver.resetCatalogCache()
     }
-    cacheRegistry.clear()
   }
 
   constructor(private readonly options: CatalogModelResolverOptions) {
-    cacheRegistry.add(this)
+    cacheRegistry.add(new WeakRef(this))
+  }
+
+  /** Best-effort reset of the underlying catalog source (e.g. `ModelsDevSource.resetCache`). Never throws. */
+  private resetCatalogCache(): void {
+    try {
+      this.options.catalog.resetCache?.()
+    } catch {
+      // never throw
+    }
   }
 
   async resolve(ref?: string): Promise<ResolvedModel> {

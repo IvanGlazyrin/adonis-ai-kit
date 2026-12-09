@@ -20,6 +20,7 @@ import {
   type QueueScheduleBuilder,
   type QueueJobDispatcher,
 } from './queue_job.js'
+import { loadAdonisApp } from './app.js'
 
 /** Payload accepted by `RunAgentJob`. Everything except `prompt` is optional. */
 export interface RunAgentJobPayload {
@@ -114,10 +115,12 @@ class RunAgentJobImpl extends QueueJobBase {
     await runAgentJobWithAi(ai, payload)
   }
 
-  /** `@adonisjs/queue` permanent-failure hook. Classification never logs payload/secrets; rethrow policy stays with `@adonisjs/queue`. */
-  async failed(error: Error): Promise<void> {
-    void classifyAgentJobError(error)
-  }
+  /**
+   * `@adonisjs/queue` permanent-failure hook. Retry/failure policy stays with `@adonisjs/queue`;
+   * `classifyAgentJobError` is exported for apps that want to act on the classification themselves
+   * (it is advisory). Computing it here would only discard the result, and logging the raw error risks secrets.
+   */
+  async failed(_error: Error): Promise<void> {}
 }
 
 // Keep runtime constructor name equal to Locator/FakeAdapter registration name even though the class is module-local.
@@ -166,11 +169,6 @@ function callOptionsOf(payload: RunAgentJobPayload): GenerateTextOptions {
     if (payload[key] !== undefined) target[key] = source[key]
   }
   return callOptions
-}
-
-async function loadAdonisApp(): Promise<unknown> {
-  const mod = (await import('@adonisjs/core/services/app')) as { default: unknown }
-  return mod.default
 }
 
 /** `@adonisjs/queue` re-exports `Job`; `RunAgentJob.dispatch` / `schedule` are inherited `Job` helpers. */

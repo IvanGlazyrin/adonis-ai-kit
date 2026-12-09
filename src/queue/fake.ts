@@ -99,26 +99,31 @@ export async function withQueueFake<T>(fn: WithQueueFakeFn<T>, queueManager?: Qu
     throw queueUnavailable('withQueueFake')
   }
 
-  let hasPrimaryError = false
+  let primaryError: unknown
+  let primaryFailed = false
+  let result: T | undefined
   try {
     const fakeAdapter = (await manager.fake()) as QueueFakeAdapter
-    return await fn(fakeAdapter)
+    result = await fn(fakeAdapter)
   } catch (err) {
-    hasPrimaryError = true
-    throw err
-  } finally {
-    // `@adonisjs/queue` `QueueManager.restore()` is safe/no-op when `fake()` did not replace adapters.
-    // `fake()` itself is inside `try`, and `finally` runs on `fake` or `fn` rejection; `fn` errors are not swallowed.
-    if (hasPrimaryError) {
-      try {
-        await manager.restore()
-      } catch {
-        // Preserve the original `fake()` / `fn` error; do not let restoration replace it.
-      }
-    } else {
-      await manager.restore()
-    }
+    primaryFailed = true
+    primaryError = err
   }
+
+  // `@adonisjs/queue` `QueueManager.restore()` is safe/no-op when `fake()` did not replace adapters.
+  // Restore always runs; its failure never replaces the original `fake()` / `fn` error.
+  let restoreError: unknown
+  let restoreFailed = false
+  try {
+    await manager.restore()
+  } catch (err) {
+    restoreFailed = true
+    restoreError = err
+  }
+
+  if (primaryFailed) throw primaryError
+  if (restoreFailed) throw restoreError
+  return result as T
 }
 
 function isFakeAdapter(value: unknown): value is QueueFakeAdapter {
