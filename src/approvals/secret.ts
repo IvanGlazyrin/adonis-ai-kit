@@ -111,28 +111,34 @@ function serializeValue(value: unknown, seen: WeakSet<object>): unknown {
   if (value instanceof Uint8Array) return REDACTED_SECRET
   if (typeof value === 'function') return undefined
   if (typeof value === 'object') {
+    // Cycle detection along the current branch only: the entry is removed on the way out, so a
+    // shared object referenced twice is serialized twice instead of becoming `undefined`.
     if (seen.has(value as object)) return undefined
     seen.add(value as object)
-    // `@poppinss/utils` `Secret`: `release()`; `ApprovalSecret`: `reveal()`.
-    if (isSecretLike(value)) return REDACTED_SECRET
-    const toJSON = (value as { toJSON?: () => unknown }).toJSON
-    if (typeof toJSON === 'function') {
-      try {
-        const json = toJSON.call(value)
-        if (json === value) return REDACTED_SECRET
-        return serializeValue(json, seen)
-      } catch {
-        return REDACTED_SECRET
+    try {
+      // `@poppinss/utils` `Secret`: `release()`; `ApprovalSecret`: `reveal()`.
+      if (isSecretLike(value)) return REDACTED_SECRET
+      const toJSON = (value as { toJSON?: () => unknown }).toJSON
+      if (typeof toJSON === 'function') {
+        try {
+          const json = toJSON.call(value)
+          if (json === value) return REDACTED_SECRET
+          return serializeValue(json, seen)
+        } catch {
+          return REDACTED_SECRET
+        }
       }
+      if (value instanceof Date) return (value as Date).toISOString()
+      if (Array.isArray(value)) return value.map((item) => serializeValue(item, seen))
+      const out: Record<string, unknown> = {}
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        if (SECRET_KEY_RE.test(k)) out[k] = v === undefined ? undefined : REDACTED_SECRET
+        else out[k] = serializeValue(v, seen)
+      }
+      return out
+    } finally {
+      seen.delete(value as object)
     }
-    if (value instanceof Date) return (value as Date).toISOString()
-    if (Array.isArray(value)) return value.map((item) => serializeValue(item, seen))
-    const out: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (SECRET_KEY_RE.test(k)) out[k] = v === undefined ? undefined : REDACTED_SECRET
-      else out[k] = serializeValue(v, seen)
-    }
-    return out
   }
   return value
 }

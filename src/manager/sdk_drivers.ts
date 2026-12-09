@@ -21,6 +21,7 @@ export interface SdkDriverSpec {
 type SdkDriverConfig = Pick<BaseProviderConfig, 'baseURL' | 'headers'> & {
   apiKey?: string
   organization?: string
+  project?: string
 }
 
 const GOOGLE_DRIVER: SdkDriverSpec = {
@@ -45,6 +46,7 @@ export const SDK_DRIVERS: Record<string, SdkDriverSpec> = {
     settings: (c) => ({
       apiKey: c.apiKey ?? process.env.OPENAI_API_KEY,
       organization: c.organization ?? process.env.OPENAI_ORG_ID,
+      project: c.project ?? process.env.OPENAI_PROJECT_ID,
       baseURL: c.baseURL ?? process.env.OPENAI_BASE_URL,
       headers: c.headers,
     }),

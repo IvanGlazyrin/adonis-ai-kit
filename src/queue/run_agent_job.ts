@@ -112,7 +112,8 @@ class RunAgentJobImpl extends QueueJobBase {
 
     const appOrContainer = this.#injectedAppOrContainer ?? (await loadAdonisApp())
     const ai = await containerMake<unknown>(appOrContainer, 'ai')
-    await runAgentJobWithAi(ai, payload)
+    // The worker's abort signal (timeout / graceful shutdown) aborts in-flight model work.
+    await runAgentJobWithAi(ai, payload, this.signal)
   }
 
   /**
@@ -143,9 +144,14 @@ export interface RunAgentJobConstructor {
 export const RunAgentJob = RunAgentJobImpl as unknown as RunAgentJobConstructor
 
 /** Run one `RunAgentJob` payload against an `AiManager` / `ScopedAiManager`. */
-export async function runAgentJobWithAi(aiRoot: unknown, payload: RunAgentJobPayload): Promise<GenerateTextResult> {
+export async function runAgentJobWithAi(
+  aiRoot: unknown,
+  payload: RunAgentJobPayload,
+  abortSignal?: AbortSignal
+): Promise<GenerateTextResult> {
   const scoped = scopedAi(aiRoot)
   const callOptions = callOptionsOf(payload)
+  if (abortSignal && callOptions.abortSignal === undefined) callOptions.abortSignal = abortSignal
   const result = await (scoped as { generateText(options: GenerateTextOptions): Promise<GenerateTextResult> }).generateText(
     callOptions
   )

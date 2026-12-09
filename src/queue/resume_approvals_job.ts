@@ -103,7 +103,8 @@ class ResumeApprovalsJobImpl extends QueueJobBase {
 
     const appOrContainer = this.#injectedAppOrContainer ?? (await loadAdonisApp())
     const ai = await containerMake<unknown>(appOrContainer, 'ai')
-    await resumeApprovalsWithAi(ai, payload)
+    // The worker's abort signal (timeout / graceful shutdown) aborts in-flight model work.
+    await resumeApprovalsWithAi(ai, payload, this.signal)
   }
 
   /** `@adonisjs/queue` permanent-failure hook. `ConversationConflictError` itself is not swallowed. */
@@ -129,7 +130,11 @@ export interface ResumeApprovalsJobConstructor {
 export const ResumeApprovalsJob = ResumeApprovalsJobImpl as unknown as ResumeApprovalsJobConstructor
 
 /** Validate `approvals.mode='resumable'` + durable `ConversationStore` + `approvals.secret`, then resume. */
-export async function resumeApprovalsWithAi(aiRoot: unknown, payload: ResumeApprovalsJobPayload): Promise<GenerateTextResult> {
+export async function resumeApprovalsWithAi(
+  aiRoot: unknown,
+  payload: ResumeApprovalsJobPayload,
+  abortSignal?: AbortSignal
+): Promise<GenerateTextResult> {
   if (!aiRoot || typeof aiRoot !== 'object') throw invalidArgument('ResumeApprovalsJob needs an AiManager bound as "ai"')
 
   const id = conversationIdOf(payload)
@@ -165,6 +170,7 @@ export async function resumeApprovalsWithAi(aiRoot: unknown, payload: ResumeAppr
   }
 
   const callOptions = resumeCallOptionsOf(payload)
+  if (abortSignal && callOptions.abortSignal === undefined) callOptions.abortSignal = abortSignal
   if (payload.resume === true) {
     return conversations.resume(id, owner, callOptions)
   }

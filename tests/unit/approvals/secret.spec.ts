@@ -71,4 +71,11 @@ test('requireApprovalSecret accepts @poppinss/utils Secret (@adonisjs/env secret
   // ApprovalSecret still uses reveal()
   assert.equal(typeof approval.reveal, 'function')
   assert.equal(approval.reveal(), value)
+
+  // Cycle detection is per branch: a shared object referenced twice is serialized twice.
+  const shared = { id: 1 }
+  assert.deepEqual(serializeAs({ x: shared, y: shared }), { x: { id: 1 }, y: { id: 1 } })
+  const cyclic: Record<string, unknown> = {}
+  cyclic.self = cyclic
+  assert.isUndefined((serializeAs(cyclic) as { self?: unknown }).self)
 })

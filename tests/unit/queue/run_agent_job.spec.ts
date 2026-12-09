@@ -130,6 +130,24 @@ test.group('RunAgentJob', () => {
     assert.deepEqual(scopeDefaults[0], {})
   })
 
+  test('forwards the worker abort signal to the AI call', async ({ assert }) => {
+    const calls: Record<string, unknown>[] = []
+    const scoped = { generateText: async (options: Record<string, unknown>) => (calls.push(options), result) }
+    const ai = { withDefaults: () => scoped }
+    const { app } = appWithAi(ai)
+    const controller = new AbortController()
+
+    const job = new RunAgentJob(app)
+    job.$hydrate(
+      { prompt: 'x' },
+      { jobId: 'job1', name: 'RunAgentJob', attempt: 1, queue: 'default', priority: 5, acquiredAt: new Date(), stalledCount: 0 },
+      controller.signal
+    )
+    await job.execute()
+
+    assert.strictEqual(calls[0].abortSignal, controller.signal)
+  })
+
   test('accepts constructor app OR container injection; falls back to Adonis app service', async ({ assert }) => {
     const calls: string[] = []
     const scoped = { generateText: async () => result }

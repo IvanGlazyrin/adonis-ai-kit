@@ -115,36 +115,46 @@ export async function runStreamCall<T = unknown>(
         accounted = true
         void (async () => {
           let costUsd: number | undefined
-          if (usage.totalTokens > 0) {
-            costUsd = await deps.recordCost(
-              agentName,
-              providerName,
-              modelName,
-              usage,
-              Date.now() - startTime,
-              pricingReady,
-              { finishReason, ...options.metadata, ...extraMetadata }
-            )
-            deps.warnIfOverBudget(agentName, usage.totalTokens, costUsd)
-            budgetHold?.add(usage.totalTokens, costUsd ?? 0)
-          }
-          budgetHold?.close()
-          if (turn && completedMessages) {
+          try {
+            if (usage.totalTokens > 0) {
+              costUsd = await deps.recordCost(
+                agentName,
+                providerName,
+                modelName,
+                usage,
+                Date.now() - startTime,
+                pricingReady,
+                { finishReason, ...options.metadata, ...extraMetadata }
+              )
+              deps.warnIfOverBudget(agentName, usage.totalTokens, costUsd)
+              budgetHold?.add(usage.totalTokens, costUsd ?? 0)
+            }
+            budgetHold?.close()
+            if (turn && completedMessages) {
+              try {
+                const version = await turn.commit(completedMessages, { state: commitState })
+                committedConversation = { id: turn.id, version }
+              } catch (err) {
+                deps.logger?.error?.(`[AiManager] Conversation "${turn.id}" was not stored: ${String(err)}`)
+              }
+            }
             try {
-              const version = await turn.commit(completedMessages, { state: commitState })
-              committedConversation = { id: turn.id, version }
+              options.onFinish?.({ text, usage, costUsd })
             } catch (err) {
-              deps.logger?.error?.(`[AiManager] Conversation "${turn.id}" was not stored: ${String(err)}`)
+              deps.logger?.warn?.(`[AiManager] onFinish callback failed: ${String(err)}`)
+            }
+          } catch (err) {
+            deps.logger?.warn?.(`[AiManager] Post-call accounting failed: ${String(err)}`)
+          } finally {
+            // Always settle, so `consume()` cannot hang when accounting throws (e.g. a user BudgetEnforcer).
+            settleCostUsd(costUsd)
+            settleUsage(usage)
+            try {
+              settled?.(costUsd)
+            } catch (err) {
+              deps.logger?.warn?.(`[AiManager] Settle callback failed: ${String(err)}`)
             }
           }
-          settleCostUsd(costUsd)
-          settleUsage(usage)
-          try {
-            options.onFinish?.({ text, usage, costUsd })
-          } catch (err) {
-            deps.logger?.warn?.(`[AiManager] onFinish callback failed: ${String(err)}`)
-          }
-          settled?.(costUsd)
         })()
       }
 
