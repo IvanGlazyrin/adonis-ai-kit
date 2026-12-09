@@ -21,8 +21,12 @@ node ace add adonis-ai-kit
 This installs the package and runs its configure hook, which:
 
 1. registers the service provider and the Ace commands in `adonisrc.ts`;
-2. adds `OPENAI_API_KEY` to `.env` and `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` validation to `start/env.ts`;
-3. creates `config/ai.ts` with an OpenAI provider and a commented-out Anthropic one. An existing `config/ai.ts` is never overwritten.
+2. adds `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and a generated 32-byte `AI_APPROVAL_SECRET` to `.env` (the secret is omitted from `.env.example`), and their `Env.schema.string.optional()` validation to `start/env.ts`;
+3. creates `config/ai.ts` with an OpenAI provider, a commented-out Anthropic one, approvals and conversations. An existing `config/ai.ts` is never overwritten;
+4. adds `./config/ai.ts` to `metaFiles` (`reloadServer: true`) so `node ace serve --hmr` reloads when the config changes;
+5. asks whether to publish the conversations and `llm_cost_records` migrations (only if you use `@adonisjs/lucid`).
+
+Next: [Configuration](./configuration.md), then [Quick start: your first result](./quick-start.md).
 
 To run the setup again for an already installed package, use `node ace configure adonis-ai-kit`. Install the provider packages you need (see below) and set the keys in `.env`.
 
@@ -102,13 +106,15 @@ export default defineConfig({
 })
 ```
 
-The `commands` entry adds `ai:test` and `make:ai-agent` to Ace (see [CLI](./cli.md)).
+The `commands` entry adds `ai:test`, `ai:sync-catalog`, `ai:migrate`, `make:ai-agent`, `make:ai-job`, `make:ai-event` and `make:conversation-store` to Ace (see [CLI](./cli.md) and [Ace commands](./ace.md)).
 
 #### What the Provider Does
 
 1. **IoC Container Singleton:** Binds the `ai` service (`AiManager`) to the AdonisJS container under the `'ai'` key.
 2. **HTTP Response Macro:** Installs the `response.streamAI()` macro on the HTTP response object for seamless Server-Sent Events (SSE) streaming.
-3. **Graceful Application Shutdown:** Hooks into application shutdown (`ai.shutdown()`) to stop ACP coding agent child processes, settle pending confirmations as not approved, and close MCP clients.
+3. **Events:** Forwards call events to the AdonisJS emitter as `ai:*` (`ai:call:*`, `ai:step:finished`, `ai:fallback`, `ai:breaker:state`, `ai:agent:*`, `ai:approval:*`, `ai:cost`, ...). See [Events](./events.md).
+4. **Graceful Application Shutdown:** Registers `app.terminating` once so the manager is shut down on application termination (once, even when AdonisJS also calls provider `shutdown()`): ACP coding agent child processes stop, pending confirmations settle as not approved, and MCP clients close.
+5. **Warmup-safe:** in `warmup` mode the provider opens no DB/queue/transmit/redis resources and registers no routes.
 
 ## Using the kit without the HTTP layer
 

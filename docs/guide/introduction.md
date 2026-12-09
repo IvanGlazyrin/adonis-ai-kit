@@ -2,6 +2,15 @@
 
 **Adonis AI Kit** (`adonis-ai-kit`) is an AI toolkit for the [AdonisJS 7](https://adonisjs.com) framework: text and structured generation, streaming, tools, agents, and the controls around them.
 
+## Requirements
+
+- Node.js `>= 24.0.0`
+- AdonisJS `>= 7.0.0`
+- TypeScript `>= 5.0.0`
+- `zod` `^3.25.76 || ^4.1.8` (peer dependency)
+
+See [Requirements & Installation](./installation.md) for provider packages and manual setup.
+
 It is built on **Vercel AI SDK v7**. On top of the SDK it adds provider fallback, circuit breakers, a tool registry that denies by default, token and cost tracking, a live model catalog (models.dev), MCP servers as tools, and ACP coding agents. It deals with rate limits, upstream outages, unapproved tool runs, runaway cost and process restarts.
 
 ---
@@ -55,8 +64,9 @@ flowchart TD
 
 ---
 
-## Next Steps
+## Next steps, in order
 
-- Proceed to [Installation](/guide/installation) to install the package and configure peer dependencies.
-- Explore [Configuration](/guide/configuration) to set up your AI providers and circuit breaker thresholds.
-- Or jump into [Text & Chat Generation](/guide/text-and-chat) to start making your first requests.
+1. [Requirements & Installation](./installation.md) - install the package and the provider packages you need.
+2. [Configuration](./configuration.md) - set up providers, the default model and the circuit breaker.
+3. [Quick start: your first result](./quick-start.md) - text, streaming, structured output, conversations, a tool, an agent and a test, each with a runnable example.
+4. Then go deeper: [Text & Chat](./text-and-chat.md), [Agents](./agents.md), or the [API Reference](/ai-sdk).
