@@ -230,12 +230,12 @@ test.group('AgentRunner agent events', () => {
 
   test('resume() delegates to conversations.resolveApprovals and emits approval events', async ({ assert }) => {
     const { events, observer } = collector()
-    const calls: Array<{ method: string; id?: string; owner?: string; decisions?: unknown }> = []
+    const calls: Array<{ method: string; id?: string; owner?: string; decisions?: unknown; callOptions?: any }> = []
     const manager = {
       ...stubManager(result()),
       conversations: {
-        async resolveApprovals(id: string, owner: string, decisions: unknown) {
-          calls.push({ method: 'resolveApprovals', id, owner, decisions })
+        async resolveApprovals(id: string, owner: string, decisions: unknown, callOptions: unknown) {
+          calls.push({ method: 'resolveApprovals', id, owner, decisions, callOptions })
           return result()
         },
         async resume() {
@@ -243,7 +243,7 @@ test.group('AgentRunner agent events', () => {
         },
       },
     } as unknown as AgentManagerClient
-    const runner = new AgentRunner(manager, agentConfig(), { observer })
+    const runner = new AgentRunner(manager, agentConfig(), { observer, tools: { ping: {} as any } })
 
     await runner.resume(
       { prompt: 'continue', conversation: { id: 'conv-1', owner: 'user:42' } },
@@ -254,6 +254,9 @@ test.group('AgentRunner agent events', () => {
     assert.equal(calls[0].method, 'resolveApprovals')
     assert.equal(calls[0].id, 'conv-1')
     assert.equal(calls[0].owner, 'user:42')
+    // Runner defaults reach the resumed step: otherwise an approved tool is "unavailable".
+    assert.property(calls[0].callOptions.tools, 'ping')
+    assert.equal(calls[0].callOptions.agentName, 'writer')
     const types = events.map((e) => e.type)
     assert.include(types, 'approval:decided')
     assert.include(types, 'approval:resumed')

@@ -88,7 +88,7 @@ function unsetKey(root: Record<string, unknown>, key: string): void {
  * Bind `fake` as the `'ai'` container key (`container.bindValue('ai', fake)`), run `fn`, and restore in `finally`.
  *
  * `container.swap` is class-only in `@adonisjs/fold` and is never called on `'ai'`. Restoration is the
- * snapshot-aware `resetAi`: `container.restore('ai')` + `container.restoreAll()`, then the original value is
+ * snapshot-aware `resetAi`: `container.restore('ai')` (`container.restoreAll()` only as a fallback), then the original value is
  * re-bound when one was captured. No `app.env`, no `app.metaFiles`, no `app.errorHandler`. Works on
  * `@adonisjs/core` `^7.0.0`, inside `@adonisjs/core/test_utils` / `@japa/plugin-adonisjs`.
  */
@@ -101,7 +101,7 @@ export async function withFakeAi<T>(
   try {
     return await fn(fake)
   } finally {
-    await resetAi(app) // container.restore('ai') + container.restoreAll() + original snapshot
+    await resetAi(app) // container.restore('ai') (restoreAll fallback) + original snapshot
   }
 }
 

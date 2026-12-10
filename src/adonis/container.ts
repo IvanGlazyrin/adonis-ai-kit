@@ -372,7 +372,7 @@ export async function restoreAi(app: unknown): Promise<void> {
 }
 
 /**
- * Reset the `'ai'` binding: `restoreAi(app)` (`container.restore('ai')` + `container.restoreAll()`)
+ * Reset the `'ai'` binding: `restoreAi(app)` (`container.restore('ai')`, `restoreAll()` fallback)
  * and restores any original `'ai'` snapshot; clears our snapshot. Never swaps `'ai'`.
  */
 export async function resetAi(app: unknown): Promise<void> {

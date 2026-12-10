@@ -477,18 +477,33 @@ export class AgentRunner {
       throw new AiException('resume needs a manager with conversations', 'E_AI_CONFIG_ERROR')
     }
 
+    // Use the same defaults as `run()`: a resumed step still needs the runner's tools (an approved tool is
+    // otherwise reported as unavailable), model chain, system prompt, budget and abort signal.
+    const { tools, toolPermissions } = this.withSkillTool(this.prepareTools(baseOpts.tools))
     const {
       prompt: _prompt,
       messages: _messages,
       conversation: _conversation,
       approvals: _approvals,
       ...callOptions
-    } = baseOpts
+    } = {
+      ...baseOpts,
+      ...this.textCallDefaults(baseOpts, conversation),
+      ...this.sharedCallOptions(baseOpts),
+      tools,
+      toolPermissions,
+      toolGuard: baseOpts.toolGuard ?? this.defaultOptions.toolGuard,
+    }
 
     const result =
       decisions.length > 0
-        ? await conversations.resolveApprovals(conversation.id, conversation.owner, decisions, callOptions)
-        : await conversations.resume(conversation.id, conversation.owner, callOptions)
+        ? await conversations.resolveApprovals(
+            conversation.id,
+            conversation.owner,
+            decisions,
+            callOptions as ResumeCallOptions
+          )
+        : await conversations.resume(conversation.id, conversation.owner, callOptions as ResumeCallOptions)
 
     const runId = randomUUID()
     const ref = this.agentRef(runId, runId, conversation)
