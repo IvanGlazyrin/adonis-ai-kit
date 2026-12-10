@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `serializeAs` serializes repeated shared object references (cycle detection is per branch, not global).
 - A failing post-call accounting step no longer leaves `stream.consume()`'s cost/usage promises unsettled.
 - Queue jobs forward the worker abort signal (`this.signal`) to the AI call.
+- The OpenAI driver forwards the configured `project` (and `OPENAI_PROJECT_ID`) to the SDK client.
 
 ### Changed
 
