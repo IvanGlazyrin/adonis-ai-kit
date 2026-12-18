@@ -6,7 +6,7 @@ description: "Full Ace CLI reference for AdonisJS 7: every kit command (ai:test,
 
 `adonis-ai-kit` registers first-party commands with the AdonisJS **Ace CLI**. `node ace add adonis-ai-kit` / `node ace configure adonis-ai-kit` adds `adonis-ai-kit/providers/ai_provider` and `adonis-ai-kit/commands` to `adonisrc.ts` (`commands: [() => import('adonis-ai-kit/commands')]`).
 
-The command loader (`adonis-ai-kit/commands`) exports `getMetaData()` / `getCommand(metaData)`. `getMetaData()` is cached; results are additive. All commands extend `BaseCommand` from `@adonisjs/core/ace`; they use `flags` / `args` where they take input, `createCodemods().makeUsingStub(...)` to scaffold from stubs, and `@poppinss/prompts` for interactive questions. `@adonisjs/lucid` and `@adonisjs/queue` are **optional peers** loaded lazily; kit commands never shadow `@adonisjs/lucid` `migration:run`, `@adonisjs/lucid` `make:migration`, `@adonisjs/lucid/commands`, `@adonisjs/queue` `make:job`, or `@adonisjs/queue/commands`. Apps register those separately.
+The command loader (`adonis-ai-kit/commands`) exports `getMetaData()` / `getCommand(metaData)`. `getMetaData()` is cached; results are additive. All commands extend `BaseCommand` from `@adonisjs/core/ace`; they use `flags` / `args` where they take input, and the `make:*` commands scaffold files with `createCodemods().makeUsingStub(...)`. `@adonisjs/lucid` and `@adonisjs/queue` are **optional peers** loaded lazily; kit commands never shadow `@adonisjs/lucid` `migration:run`, `@adonisjs/lucid` `make:migration`, `@adonisjs/lucid/commands`, `@adonisjs/queue` `make:job`, or `@adonisjs/queue/commands`. Apps register those separately.
 
 ---
 
@@ -62,7 +62,7 @@ node ace ai:migrate
 
 ## `make:ai-agent` {#make-ai-agent}
 
-`commandName='make:ai-agent'`, `startApp: false`. Scaffold a typed agent class in `app/ai/agents/` via `createCodemods().makeUsingStub(stubsRoot, 'make/agent.stub', ...)`; `--provider` / `--model` / `--max-tokens` (default 2048); input validated; never overwrites; `@poppinss/prompts`. See [Agents](./agents.md).
+`commandName='make:ai-agent'`, `startApp: false`. Scaffold a typed agent class in `app/ai/agents/` via `createCodemods().makeUsingStub(stubsRoot, 'make/agent.stub', ...)`; `--provider` / `--model` / `--max-tokens` (default 2048); input validated; never overwrites. See [Agents](./agents.md).
 
 ```bash
 node ace make:ai-agent CodeReviewer --provider=anthropic --model=claude-sonnet-5-5 --max-tokens=4096

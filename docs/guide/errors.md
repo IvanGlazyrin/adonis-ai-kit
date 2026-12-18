@@ -211,7 +211,7 @@ Registering the kit handler automatically is **not** required. Copy the stub or 
 ## Classification helpers
 
 `classifyError(error, abortSignal?)` decides fallback behavior (`retryable`, `skip`, `fatal`)
-and the fine-grained `ErrorClass` (`rate_limit`, `timeout`, `auth_error`, `billing_error`,
+and the fine-grained `ErrorClass` (`rate_limit`, `overloaded`, `timeout`, `auth_error`, `billing_error`,
 `model_not_found`, `prompt_too_long`, `invalid_request`, `server_error`, `network_error`,
 `no_output_generated`, `unknown`). `getUserFriendlyMessage(errorClass)` gives the short
 operator-facing text used by `renderAiError` for non-kit errors. Both are unchanged by the
