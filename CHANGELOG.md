@@ -3,22 +3,6 @@
 All notable changes to `adonis-ai-kit` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
-
-### Fixed
-
-- `AgentRunner.resume()` now delegates to `ai.conversations.resolveApprovals` / `resume` instead of only emitting approval events and starting a new turn; `approval:decided` / `approval:resumed` are emitted after the call succeeds.
-- Nested `bindAi` / `withFakeAi` snapshots are a stack: each restores its own `'ai'` in order. `restoreAi` / `resetAi` call `container.restore('ai')` first; `container.restoreAll()` is a fallback only when `restore` is unavailable, so unrelated swaps are not cleared.
-- `withFakeConversationStore` no longer resets `'ai'` (which dropped an enclosing `withFakeAi` snapshot) and documents that it must run before the manager is first resolved.
-- `serializeAs` serializes repeated shared object references (cycle detection is per branch, not global).
-- A failing post-call accounting step no longer leaves `stream.consume()`'s cost/usage promises unsettled.
-- Queue jobs forward the worker abort signal (`this.signal`) to the AI call.
-- The OpenAI driver forwards the configured `project` (and `OPENAI_PROJECT_ID`) to the SDK client.
-
-### Changed
-
-- Skills have their own docs page, [Agent Skills](docs/guide/skills.md) (sidebar: Agents & Workflows), instead of only a subsection of Agents & Manifests: directory layout, file format, manifest usage, eager vs on-demand loading, `loadSkill` rules, limits and safety.
-
 ## [1.6.0] - 2026-12-09
 
 ### Added
@@ -117,6 +101,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Upgrade notes for this release are in [`docs/guide/upgrade-1.6.0.md`](docs/guide/upgrade-1.6.0.md): the two TypeScript-level breaking changes (`EventSink.emit` accepting `void | Promise<void>` and new `AiEvent` union members), the behavior changes, the new optional peers, and the 1.6.0 APIs (`bindAi`/`restoreAi`/`resetAi`, `AiDefaults.conversation`).
 - `AiConfig.resolver` now accepts `'catalog'` in addition to a `ModelResolver` object, wiring the built-in `ModelsDevSource` and `config.providers` keys/URLs automatically; omitting `resolver` keeps the fail-closed `ProviderConfigError` for string entries in `models` chains.
 - `generateText<T>`, `streamText<T>`, `AgentRunner.run<T>`, `AgentRunner.runStream<T>`, and `ChatBuilder` now infer `output: T` when `schema: z.ZodType<T>` is passed; `stream.consume()` now also populates `output`, `toolCalls`, `toolResults`, `steps`, `costUsd`, and `conversation`.
+- Skills have their own docs page, [Agent Skills](docs/guide/skills.md) (sidebar: Agents & Workflows), instead of only a subsection of Agents & Manifests: directory layout, file format, manifest usage, eager vs on-demand loading, `loadSkill` rules, limits and safety.
 
 ### Fixed
 
@@ -134,6 +119,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `AiProvider`'s explicit `transmit.registerRoutes === true` opt-in moved from `start()` to `boot()`; `start()` stays route-free. `registerAiTransmitRoutes` no longer resolves the unused `'router'` binding (`transmit.registerRoutes` only accepts a route modifier).
 - `AiManager` passes its configured `observer` to the internally constructed `CostTracker`, so recorded costs emit `ai:cost` to the provider observer. `inProduction` delegates to the single `isProduction` implementation.
 - Queue integration is now covered end-to-end at the worker level with `@adonisjs/queue` + `FakeAdapter`: dispatch, `jobFactory` -> `$hydrate` -> `execute`, and the `failed()` hook on a thrown error.
+- `AgentRunner.resume()` now delegates to `ai.conversations.resolveApprovals` / `resume` instead of only emitting approval events and starting a new turn; `approval:decided` / `approval:resumed` are emitted after the call succeeds.
+- Nested `bindAi` / `withFakeAi` snapshots are a stack: each restores its own `'ai'` in order. `restoreAi` / `resetAi` call `container.restore('ai')` first; `container.restoreAll()` is a fallback only when `restore` is unavailable, so unrelated swaps are not cleared.
+- `withFakeConversationStore` no longer resets `'ai'` (which dropped an enclosing `withFakeAi` snapshot) and documents that it must run before the manager is first resolved.
+- `serializeAs` serializes repeated shared object references (cycle detection is per branch, not global).
+- A failing post-call accounting step no longer leaves `stream.consume()`'s cost/usage promises unsettled.
+- Queue jobs forward the worker abort signal (`this.signal`) to the AI call.
+- The OpenAI driver forwards the configured `project` (and `OPENAI_PROJECT_ID`) to the SDK client.
 
 ## [1.5.0] - 2026-11-25
 
