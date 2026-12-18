@@ -1714,7 +1714,7 @@ Inserts one `llm_cost_records` row per call (`LlmCostRecord`); DB failures are w
 
 ## Error Handling & HTTP Mapping {#error-handling}
 
-Every kit error that reaches the caller is an `AiException` with an `E_AI_*` code (`CostSinkError` is logged, never thrown). `adonis-ai-kit/adonis` exports `aiExceptionToHttp(error, options?)`, `renderAiError(error, options?)`, `aiErrorStatus(error)`, `aiErrorCode(error)`, `isAiException(error)`, plus `httpException(body, status, code?)` (`E_HTTP_EXCEPTION.invoke`), `isHttpException`, `errorStatus` and `errorCode`.
+Kit errors that reach the caller are mostly `AiException`s with an `E_AI_*` code; `CostSinkError` (`E_AI_COST_SINK_ERROR`) and `PolicyViolationError` (`E_POLICY_VIOLATION`) are plain `Error`s. `adonis-ai-kit/adonis` exports `aiExceptionToHttp(error, options?)`, `renderAiError(error, options?)`, `aiErrorStatus(error)`, `aiErrorCode(error)`, `isAiException(error)`, plus `httpException(body, status, code?)` (`E_HTTP_EXCEPTION.invoke`), `isHttpException`, `errorStatus` and `errorCode`.
 
 ```ts
 // app/exceptions/handler.ts

@@ -18,7 +18,7 @@ err.code    // 'E_AI_PROVIDER_UNAVAILABLE'
 err.cause   // the original error, when there is one
 ```
 
-Kit errors are `AiException`s with an `E_AI_*` code. The one exception is `CostSinkError` (`E_AI_COST_SINK_ERROR`), a plain `Error` that is logged and never breaks the caller:
+Most kit errors are `AiException`s with an `E_AI_*` code. Two are plain `Error`s: `CostSinkError` (`E_AI_COST_SINK_ERROR`, thrown by `LucidCostSink.record()` and swallowed when it runs as a `CostTracker` sink) and `PolicyViolationError` (`E_POLICY_VIOLATION`, a tool call refused by policy):
 
 | Code | HTTP | When it happens / what to do |
 | ---- | ---- | ---- |
