@@ -70,7 +70,7 @@ console.log(response.usage)
 // }
 
 console.log(`Duration: ${response.durationMs}ms`)
-console.log(`Cost: $${response.costUsd?.toFixed(6) ?? 'n/a'} USD`) // costUsd is undefined without pricing
+console.log(`Cost: $${response.costUsd.toFixed(6)} USD`) // costUsd is 0 without pricing
 ```
 
 ---

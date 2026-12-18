@@ -109,7 +109,7 @@ Generated class implements `ConversationStore` (`adonis-ai-kit/conversations`): 
 - `addProvider('adonis-ai-kit/providers/ai_provider')`, `addCommand('adonis-ai-kit/commands')`.
 - `@adonisjs/env` env vars + `Env.schema.string.optional()`: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_APPROVAL_SECRET`; `AI_APPROVAL_SECRET` = 32 random bytes base64, `omitFromExample` (not in `.env.example`); nothing secret hardcoded/logged. **No `app.env`.**
 - `stubs/config/ai.stub` → `config/ai.ts` (existing file kept); `app.configPath('ai.ts')`; `approvals.secret` >= 32 bytes; `approvals.mode='blocking'`; `conversations`. `stubsRoot` (`stubs/main.ts`).
-- `@poppinss/prompts` `confirm` → optionally publish `stubs/migrations/create_ai_conversations_tables.stub`. `@adonisjs/lucid` optional. `@adonisjs/lucid/commands`, `@adonisjs/queue/commands` remain app-owned.
+- `@poppinss/prompts` `confirm` → optionally publish `stubs/migrations/create_ai_conversations_tables.stub`. `@adonisjs/lucid` optional. `@adonisjs/lucid/commands` remains app-owned; `@adonisjs/queue/commands` is added when the package is installed.
 
 ---
 

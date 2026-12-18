@@ -15,7 +15,7 @@ Every invocation computes its cost when pricing for the model is known:
 ```ts
 const response = await ai.generateText({ prompt: 'Draft press release' })
 
-console.log(response.costUsd) // e.g. 0.00342 (undefined when no pricing is known)
+console.log(response.costUsd) // e.g. 0.00342 (0 when no pricing is known)
 ```
 
 Prices (USD per 1M tokens) come from the `models.dev` catalog (`catalog.autoPricing`, default on) or `config.budget.pricing`:

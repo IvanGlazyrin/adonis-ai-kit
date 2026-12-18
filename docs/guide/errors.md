@@ -18,7 +18,7 @@ err.code    // 'E_AI_PROVIDER_UNAVAILABLE'
 err.cause   // the original error, when there is one
 ```
 
-Every kit error extends `AiException` and keeps an `E_AI_*` code:
+Kit errors are `AiException`s with an `E_AI_*` code. The one exception is `CostSinkError` (`E_AI_COST_SINK_ERROR`), a plain `Error` that is logged and never breaks the caller:
 
 | Code | HTTP | When it happens / what to do |
 | ---- | ---- | ---- |
@@ -35,7 +35,7 @@ Every kit error extends `AiException` and keeps an `E_AI_*` code:
 | `E_AI_APPROVAL_NOT_FOUND` | 409 | The approval id is unknown. |
 | `E_AI_APPROVAL_INCOMPLETE` | 409 | Not every pending approval was decided. |
 | `E_AI_APPROVAL_INVALID` | 400 | Bad signature, or a wrong/rotated approval secret. |
-| `E_AI_APPROVAL_REPLAY` | 409 | The approval was already used. |
+| `E_AI_APPROVAL_REPLAY` | 409 | The call's own `messages` contained approval request/response parts (a replay attempt). |
 | `E_AI_SUBAGENT_APPROVAL_REQUIRED` | 409 | An `ask` tool was reached inside a sub-agent. |
 | `E_AI_SUBAGENT_DEPTH` | 400 | Sub-agent nesting exceeds `maxDepth`. |
 | `E_AI_SUBAGENT_FAILED` | 500 | The sub-agent failed; the parent receives a tool error and goes on. |
