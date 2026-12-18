@@ -1,3 +1,7 @@
+---
+description: "Fine-tune agent loops: prepareStep tool narrowing, stopWhen conditions, repairToolCall recovery, prompt caching, and step budgets."
+---
+
 # Step Control, Prompt Cache & Recovery
 
 ## Step Control (`prepareStep`)

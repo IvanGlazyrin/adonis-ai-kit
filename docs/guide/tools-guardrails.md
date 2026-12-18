@@ -1,3 +1,7 @@
+---
+description: "Register and secure tools: ToolRegistry, allow/ask/deny permission tiers, PolicyGuard rules, argument validation, and fail-closed runs."
+---
+
 # Tools & Security Guardrails
 
 Uncontrolled tool execution presents severe operational risks. `adonis-ai-kit` provides a fail-closed `ToolRegistry` and policy enforcement framework.

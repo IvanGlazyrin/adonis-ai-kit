@@ -1,3 +1,7 @@
+---
+description: "Test AI code without network calls: the testing module, AdonisJS integration, faking models and tools, and simulating failover outages."
+---
+
 # Testing & Test Doubles
 
 The `adonis-ai-kit/testing` module replaces the model, not the manager, so fallback, the circuit breaker, guards and cost tracking run for real, without live network requests or API costs.

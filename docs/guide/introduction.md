@@ -1,3 +1,7 @@
+---
+description: "What Adonis AI Kit is, its requirements, architecture overview, and how it compares to Laravel AI and Prism on AdonisJS 7."
+---
+
 # Introduction
 
 **Adonis AI Kit** (`adonis-ai-kit`) is an AI toolkit for the [AdonisJS 7](https://adonisjs.com) framework: text and structured generation, streaming, tools, agents, and the controls around them.

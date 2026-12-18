@@ -1,3 +1,7 @@
+---
+description: "Observe AI calls end to end: per-call events, agent pipeline events, and wiring observers into an AdonisJS app."
+---
+
 # Events & Observability
 
 Every `generateText`, `streamText` and `generateObject` call reports what happens to it as events: when it starts, each

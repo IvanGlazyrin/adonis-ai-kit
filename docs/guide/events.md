@@ -1,3 +1,7 @@
+---
+description: "The event catalog: LLM call events, agent pipeline events, approval events, and registering listeners in start/events."
+---
+
 # Events
 
 Every `generateText`, `streamText`, `generateObject`, and agent run reports what happens to it as events. The AdonisJS

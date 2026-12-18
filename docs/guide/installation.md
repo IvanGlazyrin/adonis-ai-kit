@@ -1,3 +1,7 @@
+---
+description: "Install adonis-ai-kit in an AdonisJS 7 app: requirements, one-command setup, manual provider and command registration, config files."
+---
+
 # Installation
 
 ## Requirements

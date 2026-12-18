@@ -1,4 +1,11 @@
+---
+description: "One-page API reference for Adonis AI Kit on AdonisJS 7: manager methods, drivers, macros and exported types with examples."
+---
+
 # AI SDK for AdonisJS 7
+
+> [!NOTE]
+> This single-page reference covers the API through 1.5.0. For 1.6.0 features (auth scoping, queue jobs, Transmit, Lucid cost sink, error mapping) the per-feature guides in the sidebar are canonical.
 
 - [Introduction](#introduction)
 - [Installation](#installation)

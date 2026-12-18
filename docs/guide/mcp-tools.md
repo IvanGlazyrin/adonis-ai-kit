@@ -1,3 +1,7 @@
+---
+description: "Mount MCP servers as tools: stdio and HTTP transports, deny-by-default security, untrusted metadata sanitization, and rug-pull pinning."
+---
+
 # MCP Servers as Tools
 
 The **Model Context Protocol (MCP)** enables AI agents to connect to local tools and data sources. MCP tools reach the model only as `ToolRegistry` tools.

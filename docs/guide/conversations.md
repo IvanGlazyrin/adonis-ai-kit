@@ -1,3 +1,7 @@
+---
+description: "Persist and continue conversations: history, strict owner verification against IDOR, optimistic concurrency, and resumable approvals."
+---
+
 # Conversations & History
 
 Stateful conversation persistence is provided via `adonis-ai-kit/conversations`.

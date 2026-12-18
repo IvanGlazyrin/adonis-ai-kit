@@ -1,3 +1,7 @@
+---
+description: "Durable conversations and cost records on Lucid: lazy lucid.db wiring, migrations, connection options, and testing helpers."
+---
+
 # Lucid persistence
 
 `@adonisjs/lucid` is an **optional peer** (`@adonisjs/lucid` `^22.0.0`). The kit never imports it at module load;

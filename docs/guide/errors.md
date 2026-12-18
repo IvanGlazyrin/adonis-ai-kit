@@ -1,3 +1,7 @@
+---
+description: "AI error handling: AiException and E_AI_* codes, AdonisJS HTTP exception mapping, and secret-safe rendering in exception handlers."
+---
+
 # Error handling & AdonisJS HTTP mapping
 
 The kit throws one base error, `AiException` (`E_AI_*`), for every AI failure. This page shows
@@ -16,19 +20,30 @@ err.cause   // the original error, when there is one
 
 Every kit error extends `AiException` and keeps an `E_AI_*` code:
 
-| Error | Code | HTTP |
+| Code | HTTP | When it happens / what to do |
 | ---- | ---- | ---- |
-| `ProviderUnavailableError` | `E_AI_PROVIDER_UNAVAILABLE` | 503 |
-| `ProviderConfigError` | `E_AI_CONFIG_ERROR` | 500 (503 when the provider is unavailable) |
-| `CascadingFallbackError` | `E_AI_FALLBACK_FAILED` | 503 |
-| `BudgetExceededError` | `E_AI_BUDGET_EXCEEDED` | 429 |
-| `ToolExecutionError` | `E_AI_TOOL_EXECUTION_ERROR` | 500 |
-| `SubAgentApprovalError` | `E_AI_SUBAGENT_APPROVAL_REQUIRED` | 409 |
-| `AcpCallFailedError` | `E_AI_ACP_CALL_FAILED` | 502 |
-| `ConversationConflictError` | `E_AI_CONVERSATION_CONFLICT` | 409 |
-| `ConversationNotFoundError` | `E_AI_CONVERSATION_NOT_FOUND` | 404 |
-| `ApprovalNotFoundError` / `ApprovalIncompleteError` | `E_AI_APPROVAL_*` | 409 |
-| `ApprovalSignatureError` | `E_AI_APPROVAL_INVALID` | 400 |
+| `E_AI_CONFIG_ERROR` | 500 (503 when the provider is unavailable) | Invalid provider entry or missing key in `config/ai.ts`. Fix the config. |
+| `E_AI_PROVIDER_UNAVAILABLE` | 503 | The provider cannot be reached or has no healthy model. Retry later or fix its credentials. |
+| `E_AI_BUDGET_EXCEEDED` | 429 | Token/cost budget exhausted. Raise the budget or shorten the run. |
+| `E_AI_TOOL_EXECUTION_ERROR` | 500 | A tool threw during execution. Inspect the tool's own error. |
+| `E_AI_INVALID_ARGUMENT` | 400 | Bad call options (for example a conversation without `id`, or an empty model list). Fix the call. |
+| `E_AI_MISSING_DEPENDENCY` | 500 | An optional package is missing (Lucid, queue, transmit...). Install it. |
+| `E_AI_FALLBACK_FAILED` | 503 | Every provider in the chain failed. Check the upstream errors. |
+| `E_AI_CONVERSATION_CONFLICT` | 409 | Optimistic-concurrency conflict. Re-read the conversation and retry. |
+| `E_AI_CONVERSATION_NOT_FOUND` | 404 | Unknown conversation id, or it belongs to another owner. |
+| `E_AI_CONVERSATION_CORRUPT` | 500 | Stored conversation data cannot be read. Audit the store. |
+| `E_AI_APPROVAL_NOT_FOUND` | 409 | The approval id is unknown. |
+| `E_AI_APPROVAL_INCOMPLETE` | 409 | Not every pending approval was decided. |
+| `E_AI_APPROVAL_INVALID` | 400 | Bad signature, or a wrong/rotated approval secret. |
+| `E_AI_APPROVAL_REPLAY` | 409 | The approval was already used. |
+| `E_AI_SUBAGENT_APPROVAL_REQUIRED` | 409 | An `ask` tool was reached inside a sub-agent. |
+| `E_AI_SUBAGENT_DEPTH` | 400 | Sub-agent nesting exceeds `maxDepth`. |
+| `E_AI_SUBAGENT_FAILED` | 500 | The sub-agent failed; the parent receives a tool error and goes on. |
+| `E_AI_NO_ENABLED_KEYS` | 400 | No enabled BYOK key/model for this user. |
+| `E_AI_LUCID_UNAVAILABLE` | 500 | Lucid is not installed or `lucid.db` is not bound. |
+| `E_AI_COST_SINK_ERROR` | 500 | The cost sink failed to record. The AI call itself is not broken. |
+| `E_AI_ACP_UNSAFE` | 400 | An ACP command or environment entry was rejected as unsafe. |
+| `E_AI_ACP_CALL_FAILED` | 502 | The ACP agent call failed. |
 
 An unknown `AiException` is 500. A plain provider error (not a kit error) is classified with
 `classifyErrorClass` and described with `getUserFriendlyMessage`; its raw message is not sent.

@@ -1,3 +1,7 @@
+---
+description: "Your first result with Adonis AI Kit: install, configure, generate text, stream it, use tools and agents, and write your first test."
+---
+
 # Quick start: your first result
 
 This page goes in order: requirements, install, minimal config, then your first text, streaming, structured output, conversation, tool, agent and test result. Each step has a runnable example. After that, jump into the deeper pages linked at the end.
@@ -64,7 +68,6 @@ export default class SummaryController {
   async show() {
     const result = await ai.generateText({
       prompt: 'Summarize AdonisJS in one sentence.',
-      agentName: 'quick-start',
     })
 
     return {
@@ -84,6 +87,13 @@ import router from '@adonisjs/core/services/router'
 router.get('/summary', () => import('#controllers/summary_controller'))
 ```
 
+Start the server and call it:
+
+```bash
+node ace serve --watch
+curl http://localhost:3333/summary
+```
+
 More patterns (`messages`, `system`, temperature, `maxOutputTokens`): [Text & Chat Generation](./text-and-chat.md).
 
 ---
@@ -99,12 +109,16 @@ export default class ChatController {
   async stream({ request, response }: HttpContext) {
     const stream = await ai.streamText({
       prompt: request.input('prompt'),
-      agentName: 'quick-start',
     })
 
     return response.streamAI(stream, { event: 'message' })
   }
 }
+```
+
+```ts
+// start/routes.ts
+router.get('/chat', () => import('#controllers/chat_controller'))
 ```
 
 The client consumes it with `EventSource`:
@@ -256,7 +270,15 @@ Testing in an AdonisJS app (`withFakeAi`, `resetAi`, Lucid/Queue hooks): [Testin
 
 Add a fallback provider:
 
+```bash
+npm install @ai-sdk/anthropic
+```
+
 ```ts
+// config/ai.ts
+import env from '#start/env'
+import { defineConfig } from 'adonis-ai-kit'
+
 export default defineConfig({
   default: 'openai',
   providers: {

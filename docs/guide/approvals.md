@@ -1,3 +1,7 @@
+---
+description: "Approval modes and secrets: approvals.mode, a 32-byte-or-longer ApprovalSecret, scaffolding, and how ask tools are confirmed."
+---
+
 # Approvals & secrets
 
 Human approval of `ask` tools (see `approvals.mode`, `approvals.secret`; the types are exported from `adonis-ai-kit`).

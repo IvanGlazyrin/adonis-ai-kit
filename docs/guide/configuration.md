@@ -1,3 +1,7 @@
+---
+description: "Configure config/ai.ts: providers, default model, model chains, environment variables, and creating the AiManager yourself."
+---
+
 # Configuration
 
 Configuration for `adonis-ai-kit` lives in `config/ai.ts`.

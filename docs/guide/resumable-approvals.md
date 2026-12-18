@@ -1,3 +1,7 @@
+---
+description: "Human tool approval (HITL): in-process ConfirmationService, signed resumable approvals that survive restarts, and resolving decisions."
+---
+
 # Human Tool Approval (Human-in-the-Loop)
 
 Human-in-the-loop (HITL) safeguards allow humans to review sensitive actions (such as money transfers, database drops, or sending emails) before they happen.
@@ -41,7 +45,7 @@ import env from '#start/env'
 import { defineConfig, approvalSecret } from 'adonis-ai-kit'
 
 export default defineConfig({
-  // ...providers, conversations: { store: new LucidConversationStore() }
+  // ...providers, conversations: { store: 'lucid' }
   approvals: {
     secret: approvalSecret(env.get('AI_APPROVAL_SECRET')), // >= 32 bytes
     ttlMs: 24 * 60 * 60 * 1000, // 24 hours (default)

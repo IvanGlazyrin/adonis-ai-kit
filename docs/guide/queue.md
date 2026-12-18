@@ -1,3 +1,7 @@
+---
+description: "Run agents in the background with @adonisjs/queue: RunAgentJob, ResumeApprovalsJob, registration, scheduler, and fake adapters."
+---
+
 # Queue & scheduler (`@adonisjs/queue`)
 
 `adonis-ai-kit/queue` adds **optional** `@adonisjs/queue@^0.7.0` helpers. Nothing in `@adonisjs/queue` is loaded at
@@ -63,8 +67,8 @@ const payload: RunAgentJobPayload = {
   prompt: 'Summarize this report',
   agentName: 'summarizer',
   // provider: 'openai',          // explicit provider/model/models are passed through untouched
-  // model: 'gpt-4o-mini',
-  // models: ['openai/gpt-4o-mini', /* ResolvedModel */],
+  // model: 'gpt-6-sol',
+  // models: ['openai/gpt-6-sol', /* ResolvedModel */],
   conversation: { id: 'report-42', owner: 'user:42' }, // `ConversationCallOptions`; `conversation.owner`
   approvals: 'blocking', // or 'resumable'
   maxSteps: 5,
@@ -126,7 +130,7 @@ import type { ResumeCallOptions } from 'adonis-ai-kit/conversations'
 const decisions: ApprovalDecision[] = [{ approvalId: 'approval-1', approved: true, reason: 'ok' }]
 const callOptions: ResumeCallOptions = {
   provider: 'openai',
-  model: 'gpt-4o-mini',
+  model: 'gpt-6-sol',
   // models: [...],          // explicit `provider` / `model` / `models` are not re-overridden
   maxSteps: 4,
   system: 'Continue',

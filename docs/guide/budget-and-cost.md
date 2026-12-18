@@ -1,3 +1,7 @@
+---
+description: "Track spend live: USD cost from models.dev pricing, the CostTracker ring buffer, and atomic pre-flight token budget enforcement."
+---
+
 # Token Budget & Live Cost
 
 Financial visibility and token budget enforcement prevent runaway costs in AI microservices.

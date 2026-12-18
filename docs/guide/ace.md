@@ -1,3 +1,7 @@
+---
+description: "Full Ace CLI reference for AdonisJS 7: every kit command (ai:test, ai:sync-catalog, ai:migrate, generators) with flags and behavior."
+---
+
 # Ace CLI Commands (AdonisJS 7)
 
 `adonis-ai-kit` registers first-party commands with the AdonisJS **Ace CLI**. `node ace add adonis-ai-kit` / `node ace configure adonis-ai-kit` adds `adonis-ai-kit/providers/ai_provider` and `adonis-ai-kit/commands` to `adonisrc.ts` (`commands: [() => import('adonis-ai-kit/commands')]`).

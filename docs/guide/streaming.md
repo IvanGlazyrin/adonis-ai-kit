@@ -1,3 +1,7 @@
+---
+description: "Stream AI responses as SSE with response.streamAI(): event and UI message modes, heartbeats, and instant client-disconnect aborts."
+---
+
 # Streaming & SSE Macro
 
 ## Basic Streaming

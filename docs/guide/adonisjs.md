@@ -1,3 +1,7 @@
+---
+description: "How adonis-ai-kit integrates with AdonisJS 7: service provider lifecycle, container access, application modes, and HMR safety."
+---
+
 # AdonisJS integration
 
 `adonis-ai-kit` is an AdonisJS 7 (`@adonisjs/core ^7.0.0`) service provider. It stays additive:

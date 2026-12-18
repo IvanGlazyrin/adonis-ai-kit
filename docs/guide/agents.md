@@ -1,3 +1,7 @@
+---
+description: "Build agents with AgentRunner, Markdown manifests and scaffolded classes: tools, steps, schemas, streaming, sub-agents and skills."
+---
+
 # Agents & Manifests
 
 ## Defining Agents

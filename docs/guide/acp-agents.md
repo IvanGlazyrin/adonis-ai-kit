@@ -1,3 +1,7 @@
+---
+description: "Drive ACP coding agents such as Claude Code, opencode or Gemini CLI as child processes, with sanitized environments and MCP servers."
+---
+
 # ACP Coding Agents
 
 The **Agent Client Protocol (ACP)** driver allows your AdonisJS backend to drive coding agents such as **Claude Code**, **opencode**, Gemini CLI, Codex, Qwen Code, or your own CLI binaries as child processes.

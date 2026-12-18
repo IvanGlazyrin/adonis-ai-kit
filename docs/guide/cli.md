@@ -1,3 +1,7 @@
+---
+description: "Ace commands: ai:test, make:ai-agent, make:ai-job, make:conversation-store, ai:migrate, and registering the kit's commands."
+---
+
 # Ace CLI Commands
 
 `adonis-ai-kit` provides first-party commands for the AdonisJS **Ace CLI**.

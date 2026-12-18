@@ -1,3 +1,7 @@
+---
+description: "Cost tracking and budget: the pluggable CostSink interface, LucidCostSink writing llm_cost_records, and maxRecords memory bounds."
+---
+
 # Cost tracking & budget
 
 `CostTracker` (`adonis-ai-kit/budget`) records every call: tokens, USD cost, duration, per-agent/per-model totals.

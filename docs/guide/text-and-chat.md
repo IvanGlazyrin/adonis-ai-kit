@@ -1,3 +1,7 @@
+---
+description: "Generate text and chat responses with ai.generateText(): token usage, live cost, structured output with Zod, and multi-turn messages."
+---
+
 # Text & Chat Generation
 
 ## Basic Text Generation

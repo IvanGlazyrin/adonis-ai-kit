@@ -1,3 +1,7 @@
+---
+description: "Migration recipe for moving an existing AdonisJS app's AI code onto adonis-ai-kit: provider, config, approvals, Lucid, queue, Transmit."
+---
+
 # Adopting `adonis-ai-kit` in an existing AdonisJS app
 
 This is a migration recipe for moving app-level AI code onto `adonis-ai-kit`. It is documentation

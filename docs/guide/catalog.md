@@ -1,3 +1,7 @@
+---
+description: "Live model catalog from models.dev: automatic discovery and sync, resolving models, and pricing and capabilities per provider."
+---
+
 # Live Catalog (models.dev) {#live-catalog-models-dev}
 
 `adonis-ai-kit` integrates with **models.dev** to keep an up-to-date catalog of models, their limits, and token pricing.

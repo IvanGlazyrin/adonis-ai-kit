@@ -1,3 +1,7 @@
+---
+description: "Multi-provider cascading failover with per-model circuit breakers, credential-error handling, retries, and fail-closed side-effect guards."
+---
+
 # Resilience, Failover & Circuit Breakers
 
 Production AI applications face rate limits, network disruptions, and provider degradation. `adonis-ai-kit` provides multi-tier SRE resilience.

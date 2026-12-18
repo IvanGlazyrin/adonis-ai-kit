@@ -1,3 +1,7 @@
+---
+description: "Optional @adonisjs/auth integration: per-request scoped AI manager, owner resolution, org-aware tenancy, and BYOK user providers."
+---
+
 # Auth & Multi-tenancy (optional `@adonisjs/auth`)
 
 `@adonisjs/auth` is an **optional peer** (`^10`). The kit never imports it at runtime (or type level): `ctx.auth`

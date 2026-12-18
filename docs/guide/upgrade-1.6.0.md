@@ -1,3 +1,7 @@
+---
+description: "Upgrade notes for adonis-ai-kit 1.6.0: TypeScript-level breaking changes, behavior changes, and new optional peer dependencies."
+---
+
 # Upgrading to 1.6.0
 
 `1.6.0` deepens the AdonisJS 7 integration. Almost all of it is additive: existing imports and behavior keep working. This page lists the **breaking changes** first (only two, both TypeScript-level), then the behavior changes worth knowing about, then the new features and a migration checklist.

@@ -1,4 +1,5 @@
 ---
+description: "Adonis AI Kit - production-ready AI and agent workflows for AdonisJS 7: provider fallback, guardrails, budgets, MCP and ACP agents."
 layout: home
 
 hero:
@@ -8,9 +9,9 @@ hero:
   actions:
     - theme: brand
       text: Get Started
-      link: /guide/introduction
+      link: /guide/quick-start
     - theme: alt
-      text: Full Laravel-Style Reference
+      text: Single-page Reference
       link: /ai-sdk
     - theme: alt
       text: View on GitHub
