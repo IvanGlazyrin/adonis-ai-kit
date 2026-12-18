@@ -1,0 +1,48 @@
+.mermaid.mz-container {
+  position: relative;
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}
+
+.mermaid.mz-container svg {
+  transform-origin: 0 0;
+  transition: transform 0.12s ease-out;
+}
+
+.mermaid.mz-container.mz-zoomed svg {
+  cursor: grab;
+}
+
+.mermaid.mz-container.mz-dragging svg {
+  cursor: grabbing;
+  transition: none;
+}
+
+.mz-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+.mz-controls button {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mz-controls button:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
