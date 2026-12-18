@@ -177,8 +177,7 @@ await RunAgentJob.schedule({ prompt: 'Check follow-ups' }).id('ai-hourly').every
 ```
 
 The stub shows `RunAgentJob.schedule(...).id(...).cron(...).timezone(...).run()`,
-`RunAgentJob.schedule(...).every(...).run()`, plus `@adonisjs/queue` `Job.schedule`, `ScheduleBuilder`, `JobOptions`
-and `Job.dispatch`.
+`RunAgentJob.schedule(...).every(...).run()`, plus `@adonisjs/queue` `Job.schedule` and `ScheduleBuilder`.
 
 **Warmup + environment guards.** Never schedule in `warmup`: the stub itself checks `app.getMode() === 'warmup'` and
 `app.getEnvironment() === 'web'`, and your app should load `start/scheduler` only when

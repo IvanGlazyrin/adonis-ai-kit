@@ -177,6 +177,7 @@ the web guard.
 ## Keeping `response.streamAI`
 
 Realtime Transmit events are separate from per-response streaming: `response.streamAI` remains intact and is **not**
-replaced. Use it for the model response itself (`mode: 'sse' | 'events' | 'text' | 'ui'`, heartbeats, abort) and
-Transmit for lifecycle events across requests. All existing `StreamAIOptions` keep working: `mode`, `event`,
-`heartbeatMs`, `headers`, `onError`, `abort` and `toUIMessageStreamResponse`.
+replaced. Use it for the model response itself and Transmit for lifecycle events across requests. All existing
+`StreamAIOptions` keep working: `mode`, `event`, `onChunk`, `onFinish`, `onError`, `headers`, `heartbeatMs` and
+`exposeErrors`; the returned stream result still exposes its own members (such as `abort` and
+`toUIMessageStreamResponse`).

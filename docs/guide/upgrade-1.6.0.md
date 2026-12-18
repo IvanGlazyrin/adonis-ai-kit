@@ -14,7 +14,7 @@ knowing about, then the new features and a migration checklist.
 
 ### 1. `EventSink.emit` accepts `void | Promise<void>`
 
-`EventBuffer` now awaits a promise-returning sink so a rejected sink is logged instead of becoming an unhandled
+`EventBuffer` now attaches to a promise-returning sink, so a rejected sink is logged instead of becoming an unhandled
 rejection.
 
 ```ts

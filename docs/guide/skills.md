@@ -66,8 +66,8 @@ export default defineConfig({
 })
 ```
 
-A skill name in a manifest is the file name without `.md` (`jwt-security` resolves `jwt-security.md`). A name with a
-slash resolves relative to the skills directory (`team/style` resolves `team/style.md`).
+A skill name in a manifest is the file name without `.md` (`jwt-security` resolves `jwt-security.md`). Names must
+match `^[A-Za-z0-9][A-Za-z0-9._-]*$`: a name containing a path separator or `..` is refused, and that skill is not loaded.
 
 ## Skill file format
 

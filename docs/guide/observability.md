@@ -141,7 +141,7 @@ bus.on('ai:call:failed', (event) => alert(event))
 
 `EventBuffer` (from `adonis-ai-kit/events`) keeps events in a bounded queue until a sink is attached, then hands them over
 in order. When the queue is full (`maxQueueSize`, default 1000) the oldest event is dropped and a warning is logged. It
-also counts events by type.
+also counts events by type. A sink that throws or rejects is logged (`warn`) and never thrown.
 
 ```ts
 import { EventBuffer } from 'adonis-ai-kit/events'
@@ -155,7 +155,7 @@ buffer.getCount('call:failed')
 
 ## With `@adonisjs/transmit`
 
-`transmitObserver(transmit, channelFor)` (from `adonis-ai-kit/events`) broadcasts AI lifecycle events straight to Transmit channels. `null`/`undefined` skips a channel, and observer errors are swallowed:
+`transmitObserver(transmit, channelFor)` (from `adonis-ai-kit/events`) broadcasts AI lifecycle events straight to Transmit channels. An empty channel (`''`, `null`, `undefined`) is skipped, and observer errors are swallowed:
 
 ```ts
 import transmit from '@adonisjs/transmit/services/main'
