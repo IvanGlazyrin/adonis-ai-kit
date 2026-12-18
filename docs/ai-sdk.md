@@ -1522,7 +1522,7 @@ node ace ai:test
 node ace ai:test --provider=anthropic --model=claude-sonnet-5-5 --prompt="Say PONG"
 ```
 
-The table has the columns `Provider`, `Model`, `Status` (`✔ OK`, `⚠ FALLBACK (<provider>)` when another provider answered, or `✖ FAILED`), `Latency`, `Circuit Breaker` and `Cost ($)`, followed by the total session cost and tokens.
+The table has the columns `Provider`, `Model`, `Status` (`✔ OK` or `✖ FAILED`), `Latency`, `Circuit Breaker` and `Cost ($)`, followed by the total session cost and tokens.
 
 ### `make:ai-agent` {#make-ai-agent}
 
@@ -1637,7 +1637,7 @@ const payload: RunAgentJobPayload = {
 await RunAgentJob.dispatch(payload).run()
 ```
 
-Payload: `prompt`, `agentName`, explicit `provider` / `model` / `models` (never re-overridden), `conversation` (`ConversationCallOptions`), `approvals`, `maxSteps`, `metadata`, `system`, `temperature`, `maxOutputTokens`. The job resolves `app.container.make('ai')`.
+Payload: `prompt`, `agentName`, explicit `provider` / `model` / `models` (never re-overridden), `conversation` (`Omit<ConversationCallOptions, 'prepareHistory'>`: queue payloads are JSON and cannot carry a `prepareHistory` function), `approvals`, `maxSteps`, `metadata`, `system`, `temperature`, `maxOutputTokens`. The job resolves `app.container.make('ai')`.
 
 ### `ResumeApprovalsJob` {#resume-approvals-job}
 

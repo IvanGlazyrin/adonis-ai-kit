@@ -6,7 +6,7 @@ description: "Full Ace CLI reference for AdonisJS 7: every kit command (ai:test,
 
 `adonis-ai-kit` registers first-party commands with the AdonisJS **Ace CLI**. `node ace add adonis-ai-kit` / `node ace configure adonis-ai-kit` adds `adonis-ai-kit/providers/ai_provider` and `adonis-ai-kit/commands` to `adonisrc.ts` (`commands: [() => import('adonis-ai-kit/commands')]`).
 
-The command loader (`adonis-ai-kit/commands`) exports `getMetaData()` / `getCommand(metaData)`. `getMetaData()` is cached; results are additive. All commands extend `BaseCommand` from `@adonisjs/core/ace`, use `flags` / `args`, `createCodemods().makeUsingStub(...)`, and `@poppinss/prompts`. `@adonisjs/lucid` and `@adonisjs/queue` are **optional peers** loaded lazily; kit commands never shadow `@adonisjs/lucid` `migration:run`, `@adonisjs/lucid` `make:migration`, `@adonisjs/lucid/commands`, `@adonisjs/queue` `make:job`, or `@adonisjs/queue/commands`. Apps register those separately.
+The command loader (`adonis-ai-kit/commands`) exports `getMetaData()` / `getCommand(metaData)`. `getMetaData()` is cached; results are additive. All commands extend `BaseCommand` from `@adonisjs/core/ace`; they use `flags` / `args` where they take input, `createCodemods().makeUsingStub(...)` to scaffold from stubs, and `@poppinss/prompts` for interactive questions. `@adonisjs/lucid` and `@adonisjs/queue` are **optional peers** loaded lazily; kit commands never shadow `@adonisjs/lucid` `migration:run`, `@adonisjs/lucid` `make:migration`, `@adonisjs/lucid/commands`, `@adonisjs/queue` `make:job`, or `@adonisjs/queue/commands`. Apps register those separately.
 
 ---
 
@@ -27,7 +27,7 @@ node ace ai:test --provider=anthropic --model=claude-sonnet-5-5 --prompt="Say PO
 
 ### Output
 
-The table has the columns `Provider`, `Model`, `Status`, `Latency`, `Circuit Breaker` and `Cost ($)`. `Status` is `✔ OK`, `⚠ FALLBACK (<provider>)` when another provider answered (not a pass for the tested one), or `✖ FAILED`. Each model's answer is logged, followed by the total session cost and tokens.
+The table has the columns `Provider`, `Model`, `Status`, `Latency`, `Circuit Breaker` and `Cost ($)`. `Status` is `✔ OK` or `✖ FAILED`. Each model's answer is logged, followed by the total session cost and tokens.
 
 ---
 

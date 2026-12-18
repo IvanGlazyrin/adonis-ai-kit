@@ -57,7 +57,7 @@ const payload: RunAgentJobPayload = {
   // provider: 'openai',          // explicit provider/model/models are passed through untouched
   // model: 'gpt-6-sol',
   // models: ['openai/gpt-6-sol', /* ResolvedModel */],
-  conversation: { id: 'report-42', owner: 'user:42' }, // `ConversationCallOptions`; `conversation.owner`
+  conversation: { id: 'report-42', owner: 'user:42' }, // `Omit<ConversationCallOptions, 'prepareHistory'>`; `conversation.owner`
   approvals: 'blocking', // or 'resumable'
   maxSteps: 5,
   metadata: { requestId: 'req-1' },
