@@ -4,7 +4,7 @@ description: "AI error handling: AiException and E_AI_* codes, AdonisJS HTTP exc
 
 # Error handling & AdonisJS HTTP mapping
 
-The kit throws one base error, `AiException` (`E_AI_*`), for every AI failure. This page shows
+The kit throws one base error, `AiException` (`E_AI_*`), for the AI failures that reach the caller. This page shows
 how to turn it into an AdonisJS HTTP response without leaking a credential. It is additive: the
 kit never owns your exception handler, and it never reads `app.errorHandler`.
 

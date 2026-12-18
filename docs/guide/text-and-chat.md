@@ -70,7 +70,7 @@ console.log(response.usage)
 // }
 
 console.log(`Duration: ${response.durationMs}ms`)
-console.log(`Cost: $${response.costUsd.toFixed(6)} USD`) // costUsd is 0 without pricing
+console.log(`Cost: $${response.costUsd?.toFixed(6) ?? 'n/a'} USD`) // 0 without pricing; undefined if cost recording failed
 ```
 
 ---
