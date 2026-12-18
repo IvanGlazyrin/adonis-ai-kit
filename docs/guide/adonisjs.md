@@ -25,7 +25,7 @@ export default defineConfig({
 
 | Hook | When | What it does |
 | ---- | ---- | ------------ |
-| `register()` | bindings are collected | `container.singleton('ai', ...)`. Reads `app.config.get('ai', { default: 'openai', providers: {} })`. Resolves `app.container.make('logger')` and `app.container.make('emitter')`. Builds `AiManager` with `emitterObserver`. **Nothing else** (no DB, queue, transmit, redis, routes, spawned processes). |
+| `register()` | bindings are collected | `container.singleton('ai', ...)`. Reads `app.config.get('ai', { default: 'openai', providers: {} })`. Resolves `app.container.make('logger')` and `app.container.make('emitter')`. Builds `AiManager` with `emitterObserver`. `register()` itself opens nothing (no DB, queue, transmit, redis, routes, spawned processes); the `'ai'` factory wires Lucid conversations and the Transmit observer lazily when `'ai'` is resolved. |
 | `boot()` | app boots | `registerResponseMacro()` (`response.streamAI`). When `transmit.registerRoutes === true`, also registers `@adonisjs/transmit` `__transmit/*` routes (explicit opt-in; skipped in `warmup`). |
 | `start()` | after all providers booted, before preloads | Registers `app.terminating(...)` **once** so `shutdown()` runs on app termination. Registers **no routes**. Skips optional resource wiring in `warmup` mode. |
 | `ready()` | app fully ready (preloads imported; HTTP server listening) | No-op. **Never called in `warmup` mode.** |

@@ -1128,7 +1128,7 @@ console.log(run.pendingApprovals)
 // ]
 ```
 
-`ai.conversations.pendingApprovals(id, owner)` returns the same list later. For registry tools, `registry.getToolsWithApprovals(agentName, options)` returns `tools`, `toolApproval` and `toolPermissions`; pass the tools together with `toolPermissions`, otherwise a non-MCP tool is read as `allow` and runs with no approval.
+`ai.conversations.pendingApprovals(id, owner)` returns the same list later. For registry tools, `registry.getToolsWithApprovals(agentName, options)` returns `tools`, `toolApproval` and `toolPermissions`. Each tool carries its permission mark, so an `ask` tool pauses the run even without `toolPermissions`; an entry in `toolPermissions` wins over it. Pass `toolPermissions` only for tools that do not come from the registry (and for MCP tools, which carry no permission).
 
 ### Resolving Approvals
 
@@ -1297,7 +1297,7 @@ Prices (USD per 1M tokens) come from the `models.dev` catalog (`catalog.autoPric
 
 Tokens a failed attempt consumed are recorded in the cost tracker with `failed: true`.
 
-`budget.maxTokensPerRequest` and `budget.maxCostPerRequestUsd` only log a warning when a call goes over them; they do not stop the call. To stop a tool loop, use `stopOnBudget`. To hold capacity before a call, use `BudgetEnforcer`.
+`budget.maxTokensPerRequest` and `budget.maxCostPerRequestUsd` log a warning when a call goes over them. With `budget.enforce: true` they also stop a tool loop after the step that crosses either limit; without it they do not stop the call. For a per-call stop condition use `stopOnBudget`, and to hold capacity before a call use `BudgetEnforcer`.
 
 ### CostTracker (Ring Buffer)
 
