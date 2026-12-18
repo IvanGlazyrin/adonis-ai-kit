@@ -1,3 +1,7 @@
+---
+description: "Agent skills: directory layout, SKILL.md format, manifest usage, eager vs on-demand loading, loadSkill rules, limits and safety."
+---
+
 # Agent Skills
 
 Skills are reusable instructional Markdown documents an agent can use: house coding rules, compliance checklists, API conventions, style guides. They live on disk and are attached to an agent through its manifest.
