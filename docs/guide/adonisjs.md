@@ -31,8 +31,9 @@ export default defineConfig({
 | `ready()` | app fully ready (preloads imported; HTTP server listening) | No-op. **Never called in `warmup` mode.** |
 | `shutdown()` | graceful termination | `await this.manager?.shutdown()` (`AiManager.shutdown`); tolerates an unbuilt manager. **Not called in `warmup` mode.** |
 
-The provider needs no app-owned preloads and registers nothing in `start/`. Routes belong in
-`boot`/your app's `start/routes`; this kit registers no routes.
+The provider needs no app-owned preloads and registers nothing in `start/`. Routes belong in your app's
+`start/routes`; the kit registers no routes by default - the only exception is the opt-in `__transmit/*` routes when
+`transmit.registerRoutes === true` (see [Realtime Transmit](./transmit.md)).
 
 ## Container access
 

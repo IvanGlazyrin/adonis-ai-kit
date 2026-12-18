@@ -64,7 +64,7 @@ export default defineConfig({
 | `agentConfigsDir` / `agentSkillsDir` | Agent manifests and skills (default `resources/agent-configs`, `resources/agent-skills`) |
 | `resolver` / `languageModels` | Resolve and build entries of `models` chains (`resolver: 'catalog'` wires the built-in `ModelsDevSource` and configured provider keys/URLs automatically) |
 | `defaultModels` | Default dynamic model chain (`Array<ResolvedModel \| string>`) used when a call omits `models`, `provider`, and `model` |
-| `fetch` / `timeoutMs` | Custom `fetch` transport (e.g. an undici proxy dispatcher) and timeout in ms (default `180_000`) for SDK providers, `models.dev` catalog downloads, and `LanguageModelFactory` |
+| `fetch` / `timeoutMs` | Custom `fetch` transport (e.g. an undici proxy dispatcher) and timeout in ms (default `180_000`) for SDK providers and `LanguageModelFactory` chains; the `models.dev` catalog download uses its own fixed 6-second timeout |
 | `acp` | Default `permissionPolicy`, `inheritEnv`, `shareDriver`, and `env` for ACP drivers created lazily by `LanguageModelFactory` |
 | `jsonRecovery` | Default `jsonRecovery` flag for calls that pass `schema` (default `false`) |
 | `conversations` | `store` (a `ConversationStore`, `'memory'`, or `'lucid'`), `durable`, `connection`, `conversationsTable`, `messagesTable` (default: in memory; `'lucid'`/`durable` auto-wires `LucidConversationStore` when `@adonisjs/lucid` is present; see [Lucid persistence](/guide/lucid)) |

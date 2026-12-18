@@ -472,6 +472,7 @@ export default class ChatController {
 Modes:
 
 - **`sse`** (default): Server-Sent Events.
+- **`events`**: SSE frames for the full stream - text deltas, tool calls and results, finish metadata and errors.
 - **`ui`**: the AI SDK UI message stream (use with `useChat`), including tool parts.
 - **`text`**: raw text chunks (`Content-Type: text/plain; charset=utf-8`).
 
