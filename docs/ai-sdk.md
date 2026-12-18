@@ -4,9 +4,6 @@ description: "One-page API reference for Adonis AI Kit on AdonisJS 7: manager me
 
 # AI SDK for AdonisJS 7
 
-> [!NOTE]
-> This single-page reference covers the API through 1.5.0. For 1.6.0 features (auth scoping, queue jobs, Transmit, Lucid cost sink, error mapping) the per-feature guides in the sidebar are canonical.
-
 - [Introduction](#introduction)
 - [Installation](#installation)
 - [Configuration](#configuration)
@@ -71,6 +68,21 @@ description: "One-page API reference for Adonis AI Kit on AdonisJS 7: manager me
 - [Ace CLI Commands](#ace-cli-commands)
     - [`ai:test`](#ai-test)
     - [`make:ai-agent`](#make-ai-agent)
+- [Auth & Multi-Tenancy (Optional `@adonisjs/auth`)](#auth-multi-tenancy)
+    - [Per-Request Scoped Manager](#per-request-scoped-manager)
+    - [BYOK: Per-User Providers and Models](#byok)
+- [Queue & Scheduler (`@adonisjs/queue`)](#queue-scheduler)
+    - [Registering Jobs](#registering-jobs)
+    - [`RunAgentJob`](#run-agent-job)
+    - [`ResumeApprovalsJob`](#resume-approvals-job)
+    - [Scheduling and Testing](#scheduling-and-testing)
+- [Realtime Transmit (`@adonisjs/transmit`)](#realtime-transmit)
+    - [Forwarding Events](#forwarding-events)
+    - [Transmit Routes](#transmit-routes)
+- [Lucid Persistence & Cost Sink (`@adonisjs/lucid`)](#lucid-persistence-cost-sink)
+    - [Conversation Store Factories](#conversation-store-factories)
+    - [`LucidCostSink`](#lucid-cost-sink)
+- [Error Handling & HTTP Mapping](#error-handling)
 
 ---
 
@@ -1520,3 +1532,200 @@ node ace make:ai-agent CodeReviewer --provider=anthropic --model=claude-sonnet-5
 ```
 
 Creates `app/ai/agents/code_reviewer_agent.ts` with a `CodeReviewerAgent` class (agent name `codereviewer-agent`), a system prompt, and `run()` / `stream()` methods that call `ai.generateText()` / `ai.streamText()` with the provider, model and `maxOutputTokens` (default 2048). The file default-exports an instance. An existing file is not overwritten.
+
+---
+
+## Auth & Multi-Tenancy (Optional `@adonisjs/auth`) {#auth-multi-tenancy}
+
+`@adonisjs/auth` (`^10`) is an **optional peer**: the kit never imports it at runtime or type level. `ctx.auth` and `'auth.manager'` are read structurally, so an app without auth keeps working. Verified against `@adonisjs/auth@10.1.0`.
+
+### Per-Request Scoped Manager {#per-request-scoped-manager}
+
+`ScopedAiMiddleware` (`adonis-ai-kit/adonis`) derives the owner from `ctx.auth` and binds a `ScopedAiManager` on `ctx.containerResolver` - never on the root container and never with `container.swap('ai')`:
+
+```ts
+// app/middleware/ai_scope_middleware.ts
+import type { HttpContext } from '@adonisjs/core/http'
+import { ScopedAiMiddleware } from 'adonis-ai-kit/adonis'
+
+const scoped = new ScopedAiMiddleware({
+  // owner: (ctx, user) => `org:${user.orgId}`,
+  ownerOptions: { preferOrg: false }, // true -> org:<orgId>
+  defaults: { maxSteps: 8 },
+})
+
+export default class AiScopeMiddleware {
+  handle(ctx: HttpContext, next: () => Promise<void>) {
+    return scoped.handle(ctx, next)
+  }
+}
+```
+
+Register it **after** `@adonisjs/auth/initialize_auth_middleware` (it needs `ctx.auth`), then resolve the per-request manager in a controller:
+
+```ts
+const ai = await ctx.containerResolver.make('ai') // ScopedAiManager
+```
+
+- **Owner** - `ownerFor(ctx, user)` defaults to `user:<id>`; `ownerOptions.preferOrg` (or a user without an id) gives `org:<orgId>`. A custom `owner: (ctx, user) => ...` resolver wins and may be async.
+- **No auth** - the middleware is a no-op and calls `next()`. For a guest request (auth middleware ran, no user) defaults are still bound, but BYOK `resolveModels` is skipped.
+- **Defaults only** - explicit call `provider` / `model` / `models` always win (`mergeAiDefaults`). An owner-only default is never forwarded as a conversation; it is attached once the call supplies `conversation.id`.
+- **Per request** - the binding lives on `ctx.containerResolver` under the key `'ai'` (changeable with `key`); running the middleware twice in one request is a no-op.
+
+### BYOK: Per-User Providers and Models {#byok}
+
+BYOK stores each user's provider credentials and model selection in the database (`user_llm_providers`, `user_llm_models`; `@adonisjs/lucid` stays optional).
+
+```ts
+import { DbLlmConfigService, selectLlmChainForUser } from 'adonis-ai-kit/lucid'
+
+const service = new DbLlmConfigService({ db }) // or dbLlmConfigService(app)
+const chain = await selectLlmChainForUser(user.id, { service }) // ResolvedModel[] | null
+```
+
+- `null` - the user has no BYOK rows: keep the env/config fallback.
+- `[]` - rows exist but no usable enabled key/model: `selectLlmChainForUser` throws `E_AI_NO_ENABLED_KEYS` instead of silently falling back.
+- non-empty - the ordered chain (default provider first, then priority; default/favorite models first).
+
+Every entry gets `credentialKey: key:<provider id>`, so `breakerKeyFor` keys the circuit breaker per credential. Wire it in the middleware:
+
+```ts
+new ScopedAiMiddleware({
+  resolveModels: async (ctx, user) => {
+    if (!user) return null
+    const service = await ctx.containerResolver.make('ai.userModels')
+    return selectLlmChainForUser(user.id, { service })
+  },
+})
+```
+
+`AiProvider` registers `'ai.userModels'` as a conditional singleton that resolves only when `lucid.db` is bound. `providerSecret(value)` / `serializeUserLlmProvider(row)` mask `api_key`; never log a raw provider row.
+
+---
+
+## Queue & Scheduler (`@adonisjs/queue`) {#queue-scheduler}
+
+`adonis-ai-kit/queue` adds optional `@adonisjs/queue@^0.7.0` helpers. Nothing is loaded at module load (lazy `await import`); the package is an optional peer.
+
+### Registering Jobs {#registering-jobs}
+
+`AiProvider.start()` calls `RegisterAiJobs(app)` (skipped in `warmup`); it is a no-op without `@adonisjs/queue`:
+
+```ts
+import { RegisterAiJobs } from 'adonis-ai-kit/queue'
+
+await RegisterAiJobs(app)
+// Locator.register('RunAgentJob', RunAgentJob)
+// Locator.register('ResumeApprovalsJob', ResumeApprovalsJob)
+```
+
+### `RunAgentJob` {#run-agent-job}
+
+```ts
+import { RunAgentJob, type RunAgentJobPayload } from 'adonis-ai-kit/queue'
+
+const payload: RunAgentJobPayload = {
+  prompt: 'Summarize this report',
+  agentName: 'summarizer',
+  conversation: { id: 'report-42', owner: 'user:42' },
+  approvals: 'blocking', // or 'resumable'
+  maxSteps: 5,
+  metadata: { requestId: 'req-1' },
+}
+
+await RunAgentJob.dispatch(payload).run()
+```
+
+Payload: `prompt`, `agentName`, explicit `provider` / `model` / `models` (never re-overridden), `conversation` (`ConversationCallOptions`), `approvals`, `maxSteps`, `metadata`, `system`, `temperature`, `maxOutputTokens`. The job resolves `app.container.make('ai')`.
+
+### `ResumeApprovalsJob` {#resume-approvals-job}
+
+Resumes a run paused on approvals in another process. Requires `approvals.mode='resumable'`, `approvals.secret` and a durable `ConversationStore` (or `approvals.allowVolatileStore` in tests/dev). It calls `Conversations.resolveApprovals` / `resume` and surfaces `ConversationConflictError`.
+
+### Scheduling and Testing {#scheduling-and-testing}
+
+```ts
+// start/scheduler.ts
+RunAgentJob.schedule(payload).cron('0 9 * * *').run()
+```
+
+`@adonisjs/queue` v0.7 has no separate scheduler-run command: `node ace queue:work` runs scheduler + worker. For tests, `createQueueFakeAdapter` / `withQueueFake` wrap the `@adonisjs/queue` `FakeAdapter`.
+
+---
+
+## Realtime Transmit (`@adonisjs/transmit`) {#realtime-transmit}
+
+Optional peer `@adonisjs/transmit@^3.0.2` (verified with 3.0.2 + `@boringnode/transmit@0.4.4`). AI events reach Transmit through observers.
+
+### Forwarding Events {#forwarding-events}
+
+```ts
+// config/ai.ts
+transmit: {
+  channelFor: (event) => `ai/${event.agentName ?? 'global'}`, // string | fn; null/undefined/'' skips
+}
+```
+
+`AiProvider` composes `emitterObserver` with `adonisTransmitObserver(app, channelFor)`; `transmit: true` enables the defaults (channel `'ai'`). `composeAiObservers(a, b)` fans out in order and swallows per-observer errors. A constructor option wins over `config.ai.transmit`.
+
+### Transmit Routes {#transmit-routes}
+
+```ts
+// start/routes.ts
+import { registerAiTransmitRoutes } from 'adonis-ai-kit/events'
+
+await registerAiTransmitRoutes(app) // GET __transmit/events, POST __transmit/subscribe|unsubscribe
+```
+
+No-op in `warmup` and without `@adonisjs/transmit`. Put `transmit.registerRoutes` in `start/routes`, not `start/transmit`: `start/transmit` is the app-owned preload for `transmit.authorize`. `AiProvider` registers the routes only when `transmit.registerRoutes === true` (opt-in, applied in `boot()`).
+
+---
+
+## Lucid Persistence & Cost Sink (`@adonisjs/lucid`) {#lucid-persistence-cost-sink}
+
+`@adonisjs/lucid@^22` is an optional peer; every reference is lazy and no Lucid sink failure can break `AiManager`. Durable conversations are covered in the Conversations section.
+
+### Conversation Store Factories {#conversation-store-factories}
+
+```ts
+import { lucidConversationStore, lucidConversationStoreFromContainer, LucidConversationStore } from 'adonis-ai-kit/lucid'
+
+const store = await lucidConversationStore(app, { connection: 'pg' })
+const store2 = await lucidConversationStoreFromContainer(app.container, { conversationsTable: 'ai_conversations' })
+const store3 = new LucidConversationStore(db, { connection, conversationsTable, messagesTable })
+```
+
+Resolution is `app.container.make('lucid.db')`, falling back to `@adonisjs/lucid/services/db`; otherwise a clear `LucidUnavailableError` is thrown. `AiProvider` auto-wires the durable store when `conversations.durable: true` or `conversations.store: 'lucid'`.
+
+### `LucidCostSink` {#lucid-cost-sink}
+
+```ts
+import { LucidCostSink } from 'adonis-ai-kit/lucid'
+
+const sink = new LucidCostSink(db, { connection: 'pg' })
+// config/ai.ts: budget: { sink, maxRecords: 1_000 }
+```
+
+Inserts one `llm_cost_records` row per call (`LlmCostRecord`); DB failures are wrapped in `CostSinkError` (`E_AI_COST_SINK_ERROR`) and swallowed by `CostTracker`. The sink is not awaited, so a slow database never slows a model call. Migration stub: `create_llm_cost_records_table.stub` (`node ace migration:run`).
+
+---
+
+## Error Handling & HTTP Mapping {#error-handling}
+
+Every AI failure is an `AiException` with an `E_AI_*` code. `adonis-ai-kit/adonis` exports `aiExceptionToHttp(error, options?)`, `renderAiError(error, options?)`, `aiErrorStatus(error)`, `aiErrorCode(error)`, `isAiException(error)`, plus `httpException(body, status, code?)` (`E_HTTP_EXCEPTION.invoke`), `isHttpException`, `errorStatus` and `errorCode`.
+
+```ts
+// app/exceptions/handler.ts
+import { aiErrorStatus, isAiException, renderAiError } from 'adonis-ai-kit/adonis'
+
+handle(error: unknown, ctx: HttpContext) {
+  if (isAiException(error)) {
+    return ctx.response.status(aiErrorStatus(error)).json(renderAiError(error))
+  }
+  // ...
+}
+```
+
+Status mapping: `E_AI_CONFIG_ERROR` 500 (503 when the provider is unavailable), `E_AI_PROVIDER_UNAVAILABLE` 503, `E_AI_BUDGET_EXCEEDED` 429, `E_AI_TOOL_EXECUTION_ERROR` 500, `E_AI_INVALID_ARGUMENT` 400, `E_AI_MISSING_DEPENDENCY` 500, `E_AI_FALLBACK_FAILED` 503, conversation errors 409/404/500, approval errors 409/400, `E_AI_SUBAGENT_*` 409/400/500, `E_AI_NO_ENABLED_KEYS` 400, `E_AI_LUCID_UNAVAILABLE` / `E_AI_COST_SINK_ERROR` 500, `E_AI_ACP_UNSAFE` 400, `E_AI_ACP_CALL_FAILED` 502. An unknown `AiException` is 500; plain provider errors are classified with `classifyErrorClass` + `getUserFriendlyMessage`. The full per-code table is in [Error Handling & HTTP Mapping](./guide/errors.md).
+
+`renderAiError` returns only `{ code, message }` - no stack, no `cause`, no provider payload - and masks secrets (`ApprovalSecret` is never revealed). The scaffolded handler is in `stubs/app/exceptions/ai_handler.stub`.
