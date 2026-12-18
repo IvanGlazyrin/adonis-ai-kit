@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { withMermaid } from 'vitepress-plugin-mermaid'
 
 const SITE_URL = 'https://ivanglazyrin.github.io/adonis-ai-kit'
+const { version: PACKAGE_VERSION } = JSON.parse(
+  readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
+) as { version: string }
 const DEFAULT_DESCRIPTION =
   'AI toolkit for AdonisJS 7 on the Vercel AI SDK v7: provider fallback, circuit breakers, tool guardrails, cost tracking, MCP and ACP agents.'
 
@@ -13,14 +17,15 @@ export default withMermaid(defineConfig({
   base: '/adonis-ai-kit/',
   cleanUrls: true,
   lastUpdated: true,
-  srcExclude: ['superpowers/**'],
+  srcExclude: ['superpowers/**', 'research/**'],
 
   sitemap: {
     hostname: `${SITE_URL}/`,
   },
 
   head: [
-    ['link', { rel: 'icon', href: '/adonis-ai-kit/favicon.ico' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/adonis-ai-kit/favicon.svg' }],
+    ['meta', { name: 'google-site-verification', content: 'lucHZTuy3ij7UqYK0JsXB6itVkC43D-Nd7q3vzD5qPs' }],
     ['meta', { name: 'theme-color', content: '#5A45FF' }],
     ['meta', { name: 'keywords', content: 'adonisjs, adonisjs 7, ai, llm, vercel ai sdk, mcp, acp, circuit breaker, token budget, sse streaming' }],
   ],
@@ -55,7 +60,7 @@ export default withMermaid(defineConfig({
       { text: 'API Reference', link: '/ai-sdk' },
       { text: 'Changelog', link: 'https://github.com/IvanGlazyrin/adonis-ai-kit/blob/main/CHANGELOG.md' },
       {
-        text: 'v1.6.0',
+        text: `v${PACKAGE_VERSION}`,
         items: [
           { text: 'npm package', link: 'https://www.npmjs.com/package/adonis-ai-kit' },
           { text: 'GitHub repository', link: 'https://github.com/IvanGlazyrin/adonis-ai-kit' },
@@ -79,7 +84,7 @@ export default withMermaid(defineConfig({
       },
       {
         text: 'Core Basics',
-        collapsed: false,
+        collapsed: true,
         items: [
           { text: 'Text & Chat Generation', link: '/guide/text-and-chat' },
           { text: 'Streaming & SSE Macro', link: '/guide/streaming' },
@@ -90,7 +95,7 @@ export default withMermaid(defineConfig({
       },
       {
         text: 'Agents & Workflows',
-        collapsed: false,
+        collapsed: true,
         items: [
           { text: 'Agents & Manifests', link: '/guide/agents' },
           { text: 'Agent Skills', link: '/guide/skills' },
@@ -104,7 +109,7 @@ export default withMermaid(defineConfig({
       },
       {
         text: 'Resilience & Operations',
-        collapsed: false,
+        collapsed: true,
         items: [
           { text: 'Failover & Circuit Breaker', link: '/guide/resilience-and-fallbacks' },
           { text: 'Error Handling & HTTP Mapping', link: '/guide/errors' },
@@ -118,12 +123,12 @@ export default withMermaid(defineConfig({
       },
       {
         text: 'Testing & Tooling',
-        collapsed: false,
+        collapsed: true,
         items: [
           { text: 'Testing & Test Doubles', link: '/guide/testing' },
           { text: 'Ace CLI Commands', link: '/guide/cli' },
           { text: 'Ace Commands (AdonisJS 7)', link: '/guide/ace' },
-          { text: 'Complete Single-Page Reference', link: '/ai-sdk' },
+          { text: 'Single-page Reference', link: '/ai-sdk' },
         ],
       },
     ],
