@@ -8,8 +8,6 @@ description: "Full Ace CLI reference for AdonisJS 7: every kit command (ai:test,
 
 The command loader (`adonis-ai-kit/commands`) exports `getMetaData()` / `getCommand(metaData)`. `getMetaData()` is cached; results are additive. All commands extend `BaseCommand` from `@adonisjs/core/ace`, use `flags` / `args`, `createCodemods().makeUsingStub(...)`, and `@poppinss/prompts`. `@adonisjs/lucid` and `@adonisjs/queue` are **optional peers** loaded lazily; kit commands never shadow `@adonisjs/lucid` `migration:run`, `@adonisjs/lucid` `make:migration`, `@adonisjs/lucid/commands`, `@adonisjs/queue` `make:job`, or `@adonisjs/queue/commands`. Apps register those separately.
 
-See also [Ace CLI Commands (`cli.md`)](./cli.md).
-
 ---
 
 ## `ai:test` {#ai-test}
@@ -26,6 +24,10 @@ node ace ai:test --provider=anthropic --model=claude-sonnet-5-5 --prompt="Say PO
 | `--provider` | Test only this provider |
 | `--model` | Model to test with (default: provider `defaultModel`) |
 | `--prompt` | Test prompt |
+
+### Output
+
+The table has the columns `Provider`, `Model`, `Status`, `Latency`, `Circuit Breaker` and `Cost ($)`. `Status` is `✔ OK`, `⚠ FALLBACK (<provider>)` when another provider answered (not a pass for the tested one), or `✖ FAILED`. Each model's answer is logged, followed by the total session cost and tokens.
 
 ---
 
@@ -62,6 +64,20 @@ node ace ai:migrate
 
 `commandName='make:ai-agent'`, `startApp: false`. Scaffold a typed agent class in `app/ai/agents/` via `createCodemods().makeUsingStub(stubsRoot, 'make/agent.stub', ...)`; `--provider` / `--model` / `--max-tokens` (default 2048); input validated; never overwrites; `@poppinss/prompts`. See [Agents](./agents.md).
 
+```bash
+node ace make:ai-agent CodeReviewer --provider=anthropic --model=claude-sonnet-5-5 --max-tokens=4096
+```
+
+This creates `app/ai/agents/code_reviewer_agent.ts` with a `CodeReviewerAgent` class (agent name `codereviewer-agent`), a system prompt, and `run()` / `stream()` methods that call `ai.generateText()` / `ai.streamText()` with the provider, model and `maxOutputTokens`. The file default-exports an instance and is generated from a stub, so an app can override it with `stubs/make/agent.stub`.
+
+The input is checked before anything is written, because it ends up in generated code. The command fails with exit code 1 when:
+
+- the name is not letters and digits starting with a letter (`/^[A-Za-z][A-Za-z0-9]*$/`), so `../x` or `a/b` is rejected;
+- `--provider` or `--model` contains anything other than letters, digits and `_ . / : @ -`;
+- `--max-tokens` is not a positive integer.
+
+Agents loaded with `ai.agent()` are Markdown manifests, not classes. To create one, write the manifest by hand (see [Agents & Manifests](./agents.md)).
+
 ---
 
 ## `make:ai-job` {#make-ai-job}
@@ -74,7 +90,7 @@ node ace ai:migrate
 
 ## `make:ai-event` {#make-ai-event}
 
-`commandName='make:ai-event'`, `startApp: false`. `stubs/make/ai_event.stub` + `stubs/start/events.stub`. Creates `start/events.ts` if missing (never overwrites) and appends `emitter.on('ai:<name>', ...)`. `ai:` prefix added if missing. See [Events](./events.md).
+`commandName='make:ai-event'`, `startApp: false`. `stubs/make/ai_event.stub` + `stubs/start/events.stub`. Creates `start/events.ts` if missing (never overwrites) and appends `emitter.on('ai:<name>', ...)`. `ai:` prefix added if missing. See [Events & Observability](./observability.md).
 
 ---
 

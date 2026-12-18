@@ -54,6 +54,8 @@ console.log(tracker.getByModel())
 
 A standalone tracker is created with `new CostTracker({ maxRecords: 10_000, pricing, sink })` from `adonis-ai-kit/budget`. Memory stays bounded by `maxRecords` (default 10,000) under sustained load, while the running aggregates stay exact.
 
+`config.budget` (`BudgetConfig`) accepts `maxTokensPerRequest`, `maxCostPerRequestUsd`, `defaultAgentName`, `pricing`, `enforce`, `sink` and `maxRecords`. `maxRecords: 0` keeps aggregates only; aggregates are never evicted. `budget.enforce` stops a tool loop after the step that crosses `maxTokensPerRequest` / `maxCostPerRequestUsd`.
+
 ### Persisting cost records
 
 The manager builds its own tracker from `config.budget`, so `sink` and `maxRecords` work without constructing anything by hand:
@@ -88,6 +90,39 @@ export default defineConfig({
 ```
 
 The sink gets one record per call, with the provider in `metadata.provider`. It is not awaited, so a slow database never slows a model call. A thrown error or a rejected promise is logged with `logger.warn` and does not fail the call, which also means a failed insert is lost; retry inside the sink if you need that. `sink` and `maxRecords` are read only when the manager creates its own `CostTracker`; a tracker you pass to `new AiManager(...)` is used as given.
+
+### Cost sinks (`CostSink`)
+
+```ts
+export type CostSinkFn = (record: AgentCostRecord) => void | Promise<void>
+export type CostSink = CostSinkFn | { record(record: AgentCostRecord): void | Promise<void> }
+```
+
+`CostTracker.sink` (`config.budget.sink`, read when the manager creates its own tracker) is called for every recorded
+entry. It may be async but is **not awaited**; a thrown error / rejection is logged and **never breaks the caller**;
+`CostSinkError` (`E_AI_COST_SINK_ERROR`) is used to wrap sink failures. **No sink failure breaks `AiManager`.**
+
+### `LucidCostSink` - `llm_cost_records`
+
+`@adonisjs/lucid` is an optional peer. `LucidCostSink` (`adonis-ai-kit/lucid`) is a `CostSink` inserting one
+`llm_cost_records` row per call (`LlmCostRecord`): `agent_name`, `provider`, `model`, `input_tokens`,
+`output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `reasoning_tokens`, `total_tokens`, `cost_usd`,
+`duration_ms`, `conversation_id`, `owner`, `call_id`, `run_id`, `metadata` (JSON), `created_at`. `provider` /
+`conversationId` / `owner` / `callId` / `runId` are read from `record.metadata`. `connection` and `table` options.
+`.record(record)`, `.sink` (bound `CostSinkFn`); DB failures are wrapped in `CostSinkError`; `CostTracker` swallows
+them. A Lucid sink failure never breaks `AiManager`.
+
+```ts
+import { LucidCostSink } from 'adonis-ai-kit/lucid'
+
+const db = await app.container.make('lucid.db')
+const sink = new LucidCostSink(db, { connection: 'pg' })
+// config/ai.ts
+export default defineConfig({ /* ... */ budget: { sink, maxRecords: 1_000, enforce: true } })
+```
+
+The migration stub is `stubs/migrations/create_llm_cost_records_table.stub` (`llm_cost_records`, `BaseSchema`,
+`@adonisjs/lucid/schema`). Run `node ace migration:run` (register `@adonisjs/lucid/commands`).
 
 ### Usage helpers
 

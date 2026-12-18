@@ -110,13 +110,13 @@ export default defineConfig({
 })
 ```
 
-The `commands` entry adds `ai:test`, `ai:sync-catalog`, `ai:migrate`, `make:ai-agent`, `make:ai-job`, `make:ai-event` and `make:conversation-store` to Ace (see [CLI](./cli.md) and [Ace commands](./ace.md)).
+The `commands` entry adds `ai:test`, `ai:sync-catalog`, `ai:migrate`, `make:ai-agent`, `make:ai-job`, `make:ai-event` and `make:conversation-store` to Ace (see [Ace commands](./ace.md)).
 
 #### What the Provider Does
 
 1. **IoC Container Singleton:** Binds the `ai` service (`AiManager`) to the AdonisJS container under the `'ai'` key.
 2. **HTTP Response Macro:** Installs the `response.streamAI()` macro on the HTTP response object for seamless Server-Sent Events (SSE) streaming.
-3. **Events:** Forwards call events to the AdonisJS emitter as `ai:*` (`ai:call:*`, `ai:step:finished`, `ai:fallback`, `ai:breaker:state`, `ai:agent:*`, `ai:approval:*`, `ai:cost`, ...). See [Events](./events.md).
+3. **Events:** Forwards call events to the AdonisJS emitter as `ai:*` (`ai:call:*`, `ai:step:finished`, `ai:fallback`, `ai:breaker:state`, `ai:agent:*`, `ai:approval:*`, `ai:cost`, ...). See [Events & Observability](./observability.md).
 4. **Graceful Application Shutdown:** Registers `app.terminating` once so the manager is shut down on application termination (once, even when AdonisJS also calls provider `shutdown()`): ACP coding agent child processes stop, pending confirmations settle as not approved, and MCP clients close.
 5. **Warmup-safe:** in `warmup` mode the provider opens no DB/queue/transmit/redis resources and registers no routes.
 

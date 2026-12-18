@@ -299,5 +299,5 @@ Follow the same order: basics, then depth.
 
 1. **Basics** - [Text & Chat](./text-and-chat.md), [Streaming](./streaming.md), [Conversations](./conversations.md), [Lucid persistence](./lucid.md), [Auth & Multi-tenancy](./auth.md).
 2. **Agents & workflows** - [Agents](./agents.md), [Tools & Guardrails](./tools-guardrails.md), [Approvals (HITL)](./resumable-approvals.md), [Queue & Scheduler](./queue.md), [MCP](./mcp-tools.md), [ACP](./acp-agents.md).
-3. **Operations** - [Failover](./resilience-and-fallbacks.md), [Errors](./errors.md), [Budget & Cost](./budget-and-cost.md), [Events](./events.md), [Transmit](./transmit.md), [Catalog](./catalog.md).
-4. **Tooling** - [Testing](./testing.md), [CLI](./cli.md), [Ace commands](./ace.md).
+3. **Operations** - [Failover](./resilience-and-fallbacks.md), [Errors](./errors.md), [Budget & Cost](./budget-and-cost.md), [Events & Observability](./observability.md), [Transmit](./transmit.md), [Catalog](./catalog.md).
+4. **Tooling** - [Testing](./testing.md), [Ace commands](./ace.md).
