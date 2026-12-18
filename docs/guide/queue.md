@@ -42,9 +42,9 @@ Locator.register('RunAgentJob', RunAgentJob)
 Locator.register('ResumeApprovalsJob', ResumeApprovalsJob)
 ```
 
-`RegisterAiJobs(app?, options?)` is a no-op when `@adonisjs/queue` is missing and skips `app.getMode() === 'warmup'`.
-`checkMode`, `locator` and `importQueue` are injectable for tests. It does not resolve `'queue.manager'`: queue
-adapter/provider configuration stays app-owned.
+`RegisterAiJobs(app?, options?)` is a no-op when `@adonisjs/queue` is missing and skips `app.getMode() === 'warmup'`
+(`start()` returns in `warmup`; `ready` / `shutdown` are not called there). `checkMode`, `locator` and `importQueue` are
+injectable for tests. It does not resolve `'queue.manager'`: queue adapter/provider configuration stays app-owned.
 
 ## `RunAgentJob`
 
@@ -148,7 +148,8 @@ and `resume`. `decisions` are required unless `resume: true`. `ResumeCallOptions
 `Conversations.resume(id, owner, callOptions)` runs when `resume: true`. Every pending approval needs a decision in one
 `resolveApprovals` call; approved tools run at most once; `ConversationConflictError` propagates (compare-and-set
 `expectedVersion` losers), and `ConversationNotFoundError`, owner-scoping and `ConversationCorruptError` apply as for
-every conversation call.
+every conversation call. `ApprovalRun`, `ApprovalState`, `PendingApproval` and `StoredApproval` describe the stored
+approval state that travels between the paused run and the job.
 
 Required configuration (checked before `Conversations` runs; `AiManager` repeats the checks):
 

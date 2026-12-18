@@ -23,7 +23,7 @@ node ace ai:test --provider=anthropic --model=claude-sonnet-5-5 --prompt="Say PO
 | :--- | :--- |
 | `--provider` | Test only this provider |
 | `--model` | Model to test with (default: provider `defaultModel`) |
-| `--prompt` | Test prompt |
+| `--prompt` | Test prompt (default asks for "PONG" and the model identity) |
 
 ### Output
 

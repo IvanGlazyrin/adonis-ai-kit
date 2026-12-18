@@ -67,7 +67,7 @@ await scoped.run('Write a tagline')
 
 ## In an AdonisJS app
 
-The service provider forwards every event to the AdonisJS emitter as `ai:<type>`. The names are typed:
+The service provider forwards every event to the AdonisJS emitter as `ai:<type>`. The names are typed (`EventsList`):
 
 ```ts
 // start/events.ts
@@ -80,6 +80,7 @@ emitter.on('ai:call:completed', (event) => {
 emitter.on('ai:fallback', (event) => {
   logger.warn(`${event.from} -> ${event.to} (${event.errorClass})`)
 })
+emitter.on('ai:fallback_invoked', (event) => { /* alias of ai:fallback */ })
 
 emitter.on('ai:agent:started', (event) => { /* event.runId */ })
 emitter.on('ai:agent:finished', (event) => { /* event.costUsd, event.usage */ })
@@ -154,7 +155,7 @@ buffer.getCount('call:failed')
 
 ## With `@adonisjs/transmit`
 
-`transmitObserver(transmit, channelFor)` (from `adonis-ai-kit/events`) broadcasts AI lifecycle events straight to Transmit channels:
+`transmitObserver(transmit, channelFor)` (from `adonis-ai-kit/events`) broadcasts AI lifecycle events straight to Transmit channels. `null`/`undefined` skips a channel, and observer errors are swallowed:
 
 ```ts
 import transmit from '@adonisjs/transmit/services/main'

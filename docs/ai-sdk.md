@@ -6,6 +6,7 @@ description: "One-page API reference for Adonis AI Kit on AdonisJS 7: manager me
 
 - [Introduction](#introduction)
 - [Installation](#installation)
+    - [Register the Service Provider](#register-the-service-provider)
 - [Configuration](#configuration)
     - [Custom Base URLs](#custom-base-urls)
     - [Self-Hosted & OpenAI-Compatible Providers](#self-hosted-openai-compatible-providers)
@@ -1716,11 +1717,12 @@ Every AI failure is an `AiException` with an `E_AI_*` code. `adonis-ai-kit/adoni
 
 ```ts
 // app/exceptions/handler.ts
-import { aiErrorStatus, isAiException, renderAiError } from 'adonis-ai-kit/adonis'
+import { isAiException, renderAiError } from 'adonis-ai-kit/adonis'
 
 handle(error: unknown, ctx: HttpContext) {
   if (isAiException(error)) {
-    return ctx.response.status(aiErrorStatus(error)).json(renderAiError(error))
+    const rendered = renderAiError(error)
+    return ctx.response.status(rendered.status).send(rendered.body)
   }
   // ...
 }
@@ -1728,4 +1730,4 @@ handle(error: unknown, ctx: HttpContext) {
 
 Status mapping: `E_AI_CONFIG_ERROR` 500 (503 when the provider is unavailable), `E_AI_PROVIDER_UNAVAILABLE` 503, `E_AI_BUDGET_EXCEEDED` 429, `E_AI_TOOL_EXECUTION_ERROR` 500, `E_AI_INVALID_ARGUMENT` 400, `E_AI_MISSING_DEPENDENCY` 500, `E_AI_FALLBACK_FAILED` 503, conversation errors 409/404/500, approval errors 409/400, `E_AI_SUBAGENT_*` 409/400/500, `E_AI_NO_ENABLED_KEYS` 400, `E_AI_LUCID_UNAVAILABLE` / `E_AI_COST_SINK_ERROR` 500, `E_AI_ACP_UNSAFE` 400, `E_AI_ACP_CALL_FAILED` 502. An unknown `AiException` is 500; plain provider errors are classified with `classifyErrorClass` + `getUserFriendlyMessage`. The full per-code table is in [Error Handling & HTTP Mapping](./guide/errors.md).
 
-`renderAiError` returns only `{ code, message }` - no stack, no `cause`, no provider payload - and masks secrets (`ApprovalSecret` is never revealed). The scaffolded handler is in `stubs/app/exceptions/ai_handler.stub`.
+`renderAiError` returns `{ status, code, message, body }`, where `body` is only `{ code, message }` - no stack, no `cause`, no provider payload - and masks secrets (`ApprovalSecret` is never revealed). Send `body`, not the whole rendered object, if you bypass the AdonisJS renderers. The scaffolded handler is in `stubs/app/exceptions/ai_handler.stub`.

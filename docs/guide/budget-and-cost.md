@@ -1,5 +1,5 @@
 ---
-description: "Track spend live: USD cost from models.dev pricing, the CostTracker ring buffer, and atomic pre-flight token budget enforcement."
+description: "Track spend live: USD cost from models.dev pricing, the CostTracker ring buffer, and atomic pre-flight token budget enforcement."
 ---
 
 # Token Budget & Live Cost

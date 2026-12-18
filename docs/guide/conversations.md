@@ -1,5 +1,5 @@
 ---
-description: "Persist and continue conversations: history, strict owner verification against IDOR, optimistic concurrency, and resumable approvals."
+description: "Persist and continue conversations: history, strict owner verification against IDOR, optimistic concurrency, and resumable approvals."
 ---
 
 # Conversations & History

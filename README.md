@@ -103,7 +103,7 @@ Each line links to its page in the guide.
 - [Token budget and cost](docs/guide/budget-and-cost.md): `CostTracker`, cost sink, `BudgetEnforcer`, per-call `budget` and `stopOnBudget`.
 - [Model catalog](docs/guide/catalog.md): live pricing and limits from models.dev.
 - [Testing](docs/guide/testing.md): `adonis-ai-kit/testing` fakes for models, tools and failures.
-- [Ace commands](docs/guide/cli.md): `ai:test` and `make:ai-agent`.
+- [Ace commands](docs/guide/ace.md): `ai:test`, `ai:migrate`, `ai:sync-catalog` and the generators.
 
 Start with the [introduction](docs/guide/introduction.md), which also compares the kit with Laravel AI and Prism and shows the architecture. A single-page reference is in [docs/ai-sdk.md](docs/ai-sdk.md).
 
