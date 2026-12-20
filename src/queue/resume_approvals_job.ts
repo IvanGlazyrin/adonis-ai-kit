@@ -9,11 +9,10 @@ import type { ApprovalDecision, ApprovalMode } from '../approvals/types.js'
 import { ConversationConflictError } from '../conversations/errors.js'
 import type { ConversationStore } from '../conversations/types.js'
 import type { ResumeCallOptions } from '../conversations/conversations.js'
-import { containerMake } from '../adonis/index.js'
 import { AiException } from '../errors.js'
 import type { GenerateTextResult } from '../types.js'
-import { QueueJobBase, invalidArgument, type QueueJobContext, type QueueJobOptions } from './queue_job.js'
-import { loadAdonisApp } from './app.js'
+import { invalidArgument } from './queue_job.js'
+import { InjectableQueueJob } from './injectable_job.js'
 
 /**
  * JSON-serializable subset of kit `ResumeCallOptions`. Functions, Zod schemas, tools, `prepareStep`, `repairToolCall`,
@@ -82,27 +81,12 @@ export type ResumeApprovalsJobPayload = QueueSafeResumeCallOptions & {
 }
 
 /** `@adonisjs/queue` `Job` that resumes durable `approvals: 'resumable'` conversations after `ConversationConflictError`-safe retries. */
-class ResumeApprovalsJobImpl extends QueueJobBase {
-  /** `@adonisjs/queue` `JobOptions`. */
-  static options: QueueJobOptions = {}
-
-  declare payload: ResumeApprovalsJobPayload
-  declare context: QueueJobContext
-
-  readonly #injectedAppOrContainer?: unknown
-
-  /** AdonisJS `jobFactory` uses `app.container.make(JobClass)`; app/container injection is also accepted. */
-  constructor(...args: unknown[]) {
-    super()
-    this.#injectedAppOrContainer = args[0]
-  }
-
+class ResumeApprovalsJobImpl extends InjectableQueueJob<ResumeApprovalsJobPayload> {
   async execute(): Promise<void> {
     const payload = this.payload
     if (!payload || typeof payload !== 'object') throw invalidArgument('ResumeApprovalsJob payload must be an object')
 
-    const appOrContainer = this.#injectedAppOrContainer ?? (await loadAdonisApp())
-    const ai = await containerMake<unknown>(appOrContainer, 'ai')
+    const ai = await this.resolveAi()
     // The worker's abort signal (timeout / graceful shutdown) aborts in-flight model work.
     await resumeApprovalsWithAi(ai, payload, this.signal)
   }

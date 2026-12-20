@@ -9,18 +9,10 @@ import type { ApprovalMode } from '../approvals/types.js'
 import type { ConversationCallOptions } from '../conversations/types.js'
 import type { ConversationStore } from '../conversations/types.js'
 import type { ResolvedModel } from '../models/index.js'
-import { containerMake } from '../adonis/index.js'
 import { classifyError, isRetryableError, type ErrorClassification } from '../error_classifier.js'
 import type { GenerateTextOptions, GenerateTextResult } from '../types.js'
-import {
-  QueueJobBase,
-  invalidArgument,
-  type QueueJobOptions,
-  type QueueJobContext,
-  type QueueScheduleBuilder,
-  type QueueJobDispatcher,
-} from './queue_job.js'
-import { loadAdonisApp } from './app.js'
+import { invalidArgument, type QueueScheduleBuilder, type QueueJobDispatcher } from './queue_job.js'
+import { InjectableQueueJob } from './injectable_job.js'
 
 /** Payload accepted by `RunAgentJob`. Everything except `prompt` is optional. */
 export interface RunAgentJobPayload {
@@ -89,29 +81,14 @@ export function shouldRetryAgentJob(error: unknown, abortSignal?: AbortSignal): 
 }
 
 /** `@adonisjs/queue` `Job` that runs one `AiManager`/`ScopedAiManager` call in a queue worker. */
-class RunAgentJobImpl extends QueueJobBase {
-  /** `@adonisjs/queue` `JobOptions`. Additive defaults only; no app/queue provider registration. */
-  static options: QueueJobOptions = {}
-
-  declare payload: RunAgentJobPayload
-  declare context: QueueJobContext
-
-  readonly #injectedAppOrContainer?: unknown
-
-  /** AdonisJS `jobFactory` uses `app.container.make(JobClass)`; an app/container may also be injected directly. */
-  constructor(...args: unknown[]) {
-    super()
-    this.#injectedAppOrContainer = args[0]
-  }
-
+class RunAgentJobImpl extends InjectableQueueJob<RunAgentJobPayload> {
   async execute(): Promise<void> {
     const payload = this.payload
     if (!payload || typeof payload !== 'object') throw invalidArgument('RunAgentJob payload must be an object')
     if (typeof payload.prompt !== 'string') throw invalidArgument('RunAgentJob payload.prompt must be a string')
     if (payload.prompt.trim() === '') throw invalidArgument('RunAgentJob payload.prompt must not be empty')
 
-    const appOrContainer = this.#injectedAppOrContainer ?? (await loadAdonisApp())
-    const ai = await containerMake<unknown>(appOrContainer, 'ai')
+    const ai = await this.resolveAi()
     // The worker's abort signal (timeout / graceful shutdown) aborts in-flight model work.
     await runAgentJobWithAi(ai, payload, this.signal)
   }
