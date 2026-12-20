@@ -43,7 +43,7 @@ features:
 
 Adonis AI Kit is the AI library for AdonisJS 7. It wraps the Vercel AI SDK v7 with
 provider fallback and circuit breakers, deny-by-default tool guardrails, token budgets,
-Lucid-backed conversations, SSE streaming, MCP servers as tools and ACP coding agents —
+Lucid-backed conversations, SSE streaming, MCP servers as tools and ACP coding agents,
 using AdonisJS conventions (service provider, IoC container, Lucid, queue, transmit, auth).
 
 Start with the [quick start](/guide/quick-start), or read [why the kit exists](/guide/introduction).
