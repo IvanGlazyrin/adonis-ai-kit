@@ -152,6 +152,39 @@ error when an operation really needs it), never a boot failure.
 Keep your app facade if controllers depend on it: re-export `AiManager` / `ScopedAiManager`
 methods instead of re-implementing them.
 
+### App helper -> kit API
+
+**Event buffer.** An app event tracker with a bounded queue, counters and `attachSink`
+is `EventBuffer` from `adonis-ai-kit/events`:
+
+```ts
+import { EventBuffer } from 'adonis-ai-kit/events'
+
+const buffer = new EventBuffer<AnalysisEvent>({ logger })
+buffer.emit(event)
+buffer.attachSink({ emit: (event) => broadcaster.send(event) })
+buffer.getCount('analysis_failed') // per-type counter
+```
+
+**models.dev metadata.** Reading `headers` or limits yourself is `findModel` in `adonis-ai-kit/catalog`:
+
+```ts
+import { findModel } from 'adonis-ai-kit/catalog'
+
+const model = await findModel('openai', 'gpt-6-sol') // ModelCatalogEntry | undefined
+const headers = model?.headers
+```
+
+**Model test.** Probing a provider with your own client is `ai.testModel` (or `testLanguageModel`):
+
+```ts
+const result = await ai.testModel('openai/gpt-6-sol') // { ok, provider, model, latencyMs, safeMessage? }
+```
+
+**Thin wrappers.** Keep only domain fields in the app; subclass or compose the kit
+class: `CostTracker` (`adonis-ai-kit/budget`), `ConfirmationService` (`adonis-ai-kit/guard`),
+`AgentLoader` (`adonis-ai-kit/agents`).
+
 ## 5. Provider cleanup
 
 ### Queue-jobs provider / runtime-services provider
