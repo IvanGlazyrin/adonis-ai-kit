@@ -104,6 +104,20 @@ Services are also exposed by AdonisJS itself, usable directly when cleaner:
 > the original again; when `'ai'` had no original binding, a real fold container has no public
 > API to remove the added `'ai'` entry. `container.swap` is class-only and never used on `'ai'`.
 
+### Lazy logger
+
+Modules that build LLM clients at import time load before AdonisJS binds `logger`.
+`lazyLogger(app)` resolves `app.container.make('logger')` on every call instead of
+capturing it once; a missing logger is a no-op.
+
+```ts
+import { lazyLogger } from 'adonis-ai-kit/adonis'
+
+const log = lazyLogger(app, 'llm')
+log.warn('provider slow')       // resolves the app logger now
+log.child('openai').info('ok')  // logger.child('llm.openai') when supported
+```
+
 ## Application mode
 
 ```ts

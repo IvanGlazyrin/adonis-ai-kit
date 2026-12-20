@@ -19,6 +19,7 @@ export * from './secrets.js'
 export * from './auth.js'
 export * from './http_exception.js'
 export * from './error_handler.js'
+export * from './logger.js'
 export {
   NO_ENABLED_MODELS_MESSAGE,
   SCOPED_AI_CONTAINER_KEY,
