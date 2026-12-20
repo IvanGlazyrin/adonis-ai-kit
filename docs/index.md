@@ -51,22 +51,26 @@ features:
     icon: 🔑
 ---
 
-## AI library for AdonisJS
+## Build AI features and agents the AdonisJS way
 
-Adonis AI Kit is the AI library for AdonisJS 7. It wraps the Vercel AI SDK v7 with
-provider fallback and circuit breakers, deny-by-default tool guardrails, token budgets,
-Lucid-backed conversations, SSE streaming, MCP servers as tools and ACP coding agents,
-using AdonisJS conventions (service provider, IoC container, Lucid, queue, transmit, auth).
+Adonis AI Kit is the AI library for AdonisJS 7. It gives you one native API for text,
+structured output, streaming, agents, tools, MCP servers, ACP coding agents, budgets and
+conversations across many providers - and it works with the AdonisJS pieces you already
+use: the IoC container, Lucid, queue, transmit and auth.
 
-[![npm version](https://img.shields.io/npm/v/adonis-ai-kit)](https://www.npmjs.com/package/adonis-ai-kit)
-[![AdonisJS 7](https://img.shields.io/badge/AdonisJS-7-5A45FF)](https://adonisjs.com)
-[![Vercel AI SDK 7](https://img.shields.io/badge/Vercel%20AI%20SDK-7-black)](https://sdk.vercel.ai)
-[![Node 24+](https://img.shields.io/badge/Node-24%2B-brightgreen)](https://nodejs.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](https://opensource.org/licenses/MIT)
+<p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+  <a href="https://www.npmjs.com/package/adonis-ai-kit"><img src="https://img.shields.io/npm/v/adonis-ai-kit?style=flat-square" alt="npm version"></a>
+  <a href="https://adonisjs.com"><img src="https://img.shields.io/badge/AdonisJS-7-5A45FF?style=flat-square" alt="AdonisJS 7"></a>
+  <a href="https://sdk.vercel.ai"><img src="https://img.shields.io/badge/Vercel%20AI%20SDK-7-black?style=flat-square" alt="Vercel AI SDK 7"></a>
+  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node-24%2B-brightgreen?style=flat-square" alt="Node 24+"></a>
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License: MIT"></a>
+</p>
 
 ```bash
 node ace add adonis-ai-kit
 ```
+
+Read the [installation guide](/guide/installation).
 
 ```ts
 import ai from 'adonis-ai-kit/services/main'
@@ -80,7 +84,88 @@ console.log(result.usage) // input/output tokens
 console.log(result.costUsd) // when pricing is known
 ```
 
-Start with the [quick start](/guide/quick-start), or read [why the kit exists](/guide/introduction).
+## Capabilities
+
+One API for the whole AI surface of an AdonisJS app. Text, structured output, streams,
+agents and tools share the same provider stack, the same budgets and the same events.
+
+### Text and structured output
+
+`ai.generateText()` returns text, token usage and cost. `ai.generateObject()` takes a Zod
+schema and returns a typed object, with JSON recovery when the model drifts.
+
+### Streaming to the browser
+
+`ai.streamText()` returns a stream you can consume in the terminal or hand to the
+`response.streamAI()` macro: SSE out of the box, heartbeats for idle connections, and the
+model call aborts the moment the client disconnects.
+
+### Agents and skills
+
+Declare agents as Markdown manifests in `resources/agent-configs`, give them tools,
+permissions, output schemas and skills. Skills load eagerly or on demand through the
+built-in `loadSkill` tool, and sub-agents become callable tools of their parent.
+
+### Tools, MCP and ACP
+
+`ToolRegistry` denies by default and enforces allow / ask / deny per tool. Mount stdio or
+HTTP MCP servers as tools with anti-rug-pull pins, or run Claude Code, opencode and other ACP
+agents as sanitized child processes.
+
+### Conversations and approvals
+
+History lives in memory or in Lucid, scoped to an owner and version-checked on append. A
+tool marked `ask` pauses the run; a signed approval resumes it later - after a restart or on
+another node.
+
+### Budgets and live cost
+
+`CostTracker` prices calls from models.dev, `BudgetEnforcer` and per-call budgets reserve
+tokens before the first request, and `stopOnBudget` ends a tool loop before it overspends.
+
+## AdonisJS-native by design
+
+The kit follows the framework instead of fighting it:
+
+- A service provider with `config/ai.ts`, registered in `adonisrc.ts`, and HMR meta files for the config and agent directories.
+- Per-request `ScopedAiManager` bound from `@adonisjs/auth`, with user or org owners and BYOK model chains.
+- Optional Lucid persistence, `@adonisjs/queue` jobs and scheduler, `@adonisjs/transmit` broadcasting, and an `AiException` → HTTP error mapping.
+- Test fakes (`fakeModel`, `fakeTools`, `withFakeAi`) wired into Japa and `@adonisjs/lucid` test utilities.
+
+## Automatic provider failover
+
+Define an ordered fallback chain across providers and models. When one hits a rate limit
+or goes down, the next takes over automatically - with a circuit breaker per credential key
+so a dead provider stops being retried. Once a tool has run, fallback is refused: a side
+effect is never repeated on another provider.
+
+```ts
+export default defineConfig({
+  default: 'openai',
+  providers: { openai: { /* ... */ }, anthropic: { /* ... */ } },
+  fallbackCascade: ['anthropic'],
+})
+```
+
+## Supported providers
+
+For text, the kit works with any provider the AI SDK supports:
+
+- OpenAI
+- Anthropic
+- Google Gemini and Vertex AI
+- Groq
+- Mistral
+- xAI
+- Cohere
+- Perplexity
+- OpenRouter
+- Azure
+- Amazon Bedrock
+- Together AI, Cerebras, DeepInfra
+- Ollama and any OpenAI-compatible endpoint
+
+Each protocol maps to its AI SDK package automatically; a custom `npmPackage` is also accepted.
 
 ## What's inside
 
@@ -123,29 +208,73 @@ flowchart LR
 
 ## Frequently asked questions
 
+### What is Adonis AI Kit?
+
+It is the AI library for AdonisJS 7: one native API for text, structured output,
+streaming, agents, tools, MCP servers, ACP coding agents, budgets and conversations across
+many providers. Install it with `node ace add adonis-ai-kit`.
+
 ### Is this a Laravel AI equivalent for AdonisJS?
 
-It fills the same role for AdonisJS 7: one library for providers, agents, tools,
-guardrails, budgets and conversations. It is built on the Vercel AI SDK rather than a
-PHP stack, and follows AdonisJS conventions (service provider, IoC container, Lucid,
-queue, transmit, auth).
+It fills the same role for AdonisJS 7: one library for providers, agents, tools, guardrails,
+budgets and conversations. It is built on the Vercel AI SDK rather than a PHP stack, and
+follows AdonisJS conventions (service provider, IoC container, Lucid, queue, transmit, auth).
 
 ### Which LLM providers can I use?
 
-Any provider the AI SDK supports - OpenAI, Anthropic, Google, Groq, Mistral, Ollama and
-other OpenAI-compatible endpoints. The models.dev catalog resolves the provider package
-and pricing automatically.
+Any provider the AI SDK supports - OpenAI, Anthropic, Google Gemini, Groq, Mistral, xAI,
+Cohere, Perplexity, OpenRouter, Azure, Bedrock, Together AI, Cerebras, DeepInfra, Ollama and
+other OpenAI-compatible endpoints. The models.dev catalog resolves the provider package and
+pricing automatically.
+
+### What can I build with it?
+
+Chat and assistants with streaming, agents with tools and skills, structured extraction into
+Zod types, human-approved actions, MCP-backed coding helpers, and queued long-running
+generations. See [Agents & Manifests](/guide/agents) and
+[Tools & Security Guardrails](/guide/tools-guardrails).
+
+### What happens if a provider goes down or rate-limits me?
+
+Configure `fallbackCascade` (or a per-call `models` chain) and the next provider takes over
+on 429, 5xx or network errors. Per-key circuit breakers stop retrying a dead provider, and
+fallback is refused after a tool has run.
+
+### Can a person approve an agent's actions before they run?
+
+Yes. Mark a tool `ask` and the run pauses with a pending approval. With `approvals.mode:
+'resumable'` a signed approval resumes the run later - after a restart or on another node.
+
+### Can I use it with a React, Vue, Svelte or Inertia frontend?
+
+Yes. `response.streamAI()` speaks SSE, and `mode: 'ui'` emits the AI SDK UI message stream,
+so `useChat`-style clients work with React, Vue, Svelte or Inertia.
+
+### How do I test code that calls AI models?
+
+Use `adonis-ai-kit/testing`: `fakeModel` scripts responses and records calls, `fakeTools`
+asserts tool calls, and `withFakeAi` binds a fake manager into the container and restores it
+afterwards. No provider request, no API bill.
 
 ### Do I need `@adonisjs/lucid`?
 
-No. Conversations default to the in-memory store and every optional peer is loaded
-lazily. Lucid is needed only for durable conversations, the cost sink and the BYOK tables.
+No. Conversations default to the in-memory store and every optional peer is loaded lazily.
+Lucid is needed only for durable conversations, the cost sink and the BYOK tables.
 
-### Can agents use MCP servers and ACP agents?
+### Is it free?
 
-Yes. MCP servers (stdio or HTTP) are registered as tools with deny-by-default policies,
-and ACP coding agents run as sanitized child processes. Both are optional peers.
+Yes - MIT licensed. You pay only your AI providers for what you use.
 
 ### What are the requirements?
 
 Node 24 or later and `@adonisjs/core ^7.0.0`.
+
+## Get started
+
+Install the package and get your first result in minutes.
+
+- [Quick start](/guide/quick-start)
+- [Configuration](/guide/configuration)
+- [Agents & Manifests](/guide/agents)
+- [Read the full guide](/guide/introduction)
+- [View on GitHub](https://github.com/IvanGlazyrin/adonis-ai-kit)
