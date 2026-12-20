@@ -176,6 +176,25 @@ test.group('configure', (group) => {
     assert.match(rc, /reloadServer:\s*true/)
   })
 
+  test('configure registers agent directories as HMR meta files when they exist', async ({ assert }) => {
+    mkdirSync(join(root, 'resources/agent-configs'), { recursive: true })
+    mkdirSync(join(root, 'resources/agent-skills'), { recursive: true })
+
+    await runConfigure(root)
+
+    const rc = readFileSync(join(root, 'adonisrc.ts'), 'utf-8')
+    assert.include(rc, './config/ai.ts')
+    assert.include(rc, './resources/agent-configs/**/*.md')
+    assert.include(rc, './resources/agent-skills/**/*')
+  })
+
+  test('configure does not add agent meta files when the directories are absent', async ({ assert }) => {
+    await runConfigure(root)
+    const rc = readFileSync(join(root, 'adonisrc.ts'), 'utf-8')
+    assert.notInclude(rc, 'agent-configs')
+    assert.notInclude(rc, 'agent-skills')
+  })
+
   test('configure keeps an existing ./config/ai.ts meta file untouched', async ({ assert }) => {
     writeFileSync(join(root, 'adonisrc.ts'), ADONISRC_WITH_AI_META_FILE)
 

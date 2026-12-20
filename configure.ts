@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs'
 import type Configure from '@adonisjs/core/commands/configure'
 import type { Prompt } from '@poppinss/prompts'
 import { stubsRoot, aiConfigStub, conversationsMigrationStub, llmCostRecordsMigrationStub } from './stubs/main.js'
-import { AI_CONFIG_META_FILE } from './src/adonis/hmr.js'
+import { AI_AGENT_CONFIGS_META_FILE, AI_AGENT_SKILLS_META_FILE, AI_CONFIG_META_FILE } from './src/adonis/hmr.js'
 
 /** Optional `@adonisjs/queue`; only register commands when installed. Never register its app provider here. */
 export const QUEUE_PACKAGE = '@adonisjs/queue'
@@ -39,6 +40,9 @@ export async function configure(command: Configure): Promise<void> {
     // AdonisJS HMR watches `app.rcFile.metaFiles`: editing `config/ai.ts` reloads the dev server.
     // `addMetaFile` is idempotent and keeps an existing pattern untouched. The kit never calls `node:fs.watch`.
     rcFile.addMetaFile(AI_CONFIG_META_FILE, true)
+    // AgentLoader defaults to these directories; only register them when the app has them.
+    if (existsSync(command.app.makePath('resources/agent-configs'))) rcFile.addMetaFile(AI_AGENT_CONFIGS_META_FILE, true)
+    if (existsSync(command.app.makePath('resources/agent-skills'))) rcFile.addMetaFile(AI_AGENT_SKILLS_META_FILE, true)
   })
 
   const { randomBytes } = await import('node:crypto')

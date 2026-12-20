@@ -13,6 +13,13 @@ import { appMetaFiles } from './app_state.js'
 /** `config/ai.ts`, registered by `configure` as a meta file that reloads the server when it changes. */
 export const AI_CONFIG_META_FILE = './config/ai.ts'
 
+/** Agent manifests, watched by AdonisJS HMR in development (globs are supported by `metaFiles`). */
+export const AI_AGENT_CONFIGS_META_FILE = './resources/agent-configs/**/*.md'
+/** Agent skills (every file: skills may ship references next to their entry file). */
+export const AI_AGENT_SKILLS_META_FILE = './resources/agent-skills/**/*'
+/** Every kit-owned meta file pattern that `configure` may register. */
+export const AI_AGENT_META_FILES = [AI_AGENT_CONFIGS_META_FILE, AI_AGENT_SKILLS_META_FILE] as const
+
 /** A `MetaFileNode`; `reloadServer` defaults to `true` (the dev server reloads when the file changes). */
 export function metaFileNode(pattern: string, reloadServer = true): MetaFileNode {
   return { pattern, reloadServer }

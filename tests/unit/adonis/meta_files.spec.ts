@@ -2,6 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from '@japa/runner'
 import {
+  AI_AGENT_CONFIGS_META_FILE,
+  AI_AGENT_META_FILES,
+  AI_AGENT_SKILLS_META_FILE,
   AI_CONFIG_META_FILE,
   appMetaFiles,
   ensureMetaFile,
@@ -52,6 +55,12 @@ test('ensureMetaFile is idempotent, keeps an existing node and does not mutate i
 
 test('AI_CONFIG_META_FILE is the kit config file', ({ assert }) => {
   assert.equal(AI_CONFIG_META_FILE, './config/ai.ts')
+})
+
+test('agent meta files cover the default AgentLoader directories', ({ assert }) => {
+  assert.equal(AI_AGENT_CONFIGS_META_FILE, './resources/agent-configs/**/*.md')
+  assert.equal(AI_AGENT_SKILLS_META_FILE, './resources/agent-skills/**/*')
+  assert.deepEqual([...AI_AGENT_META_FILES], [AI_AGENT_CONFIGS_META_FILE, AI_AGENT_SKILLS_META_FILE])
 })
 
 test('the kit never watches files itself; HMR is AdonisJS-owned metaFiles', ({ assert }) => {
