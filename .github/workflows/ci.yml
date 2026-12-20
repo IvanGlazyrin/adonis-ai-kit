@@ -37,6 +37,14 @@ jobs:
     - name: Run unit tests
       run: npm test
 
+    - name: Duplication check
+      if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
+      run: npm run dup:check
+
+    - name: Coverage (informational)
+      if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
+      run: npm run test:coverage
+
     - name: Run regression tests
       run: npm run test:regression
 

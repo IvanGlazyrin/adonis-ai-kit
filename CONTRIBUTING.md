@@ -22,6 +22,14 @@ npm run build
 npm run test:regression   # runs against the build, so run `npm run build` first
 ```
 
+## Quality gates
+
+- `npm run dup:check` — jscpd, fails above 1% duplication in `src/`.
+- `npm run test:coverage` — c8 coverage (`coverage/lcov.info`); informational until 1.7.0.
+- `npm run crap` — prints the CRAP report from `crap-check.config.json`. The baseline has functions above 30: a new one is a regression to fix, existing ones are tracked for 1.7.0.
+
+(On Windows worktrees where MSYS2 git is first on `PATH`, point `GIT_WORK_TREE` at the worktree so crap-check finds its config; CI on ubuntu is unaffected.)
+
 To work on the documentation site, run `npm run docs:dev`. `npm run docs:build` builds it.
 
 To try your build in an AdonisJS app without publishing:
