@@ -8,6 +8,10 @@ description: "Upgrade notes for adonis-ai-kit 1.6.0: TypeScript-level breaking c
 This page lists the **breaking changes** first (only two, both TypeScript-level), then the behavior changes worth
 knowing about, then the new features and a migration checklist.
 
+> **1.6.1 is a patch release with no breaking changes** (additive `lazyLogger`, HMR meta files for agent
+> directories, internal dedupe and quality tooling). See the
+> [CHANGELOG](https://github.com/IvanGlazyrin/adonis-ai-kit/blob/main/CHANGELOG.md) for the exact list.
+
 > The package is published as `adonis-ai-kit`. Node 24 or later and `@adonisjs/core ^7.0.0` are required.
 
 ## Breaking changes
