@@ -58,14 +58,6 @@ structured output, streaming, agents, tools, MCP servers, ACP coding agents, bud
 conversations across many providers - and it works with the AdonisJS pieces you already
 use: the IoC container, Lucid, queue, transmit and auth.
 
-<p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-  <a href="https://www.npmjs.com/package/adonis-ai-kit"><img src="https://img.shields.io/npm/v/adonis-ai-kit?style=flat-square" alt="npm version"></a>
-  <a href="https://adonisjs.com"><img src="https://img.shields.io/badge/AdonisJS-7-5A45FF?style=flat-square" alt="AdonisJS 7"></a>
-  <a href="https://sdk.vercel.ai"><img src="https://img.shields.io/badge/Vercel%20AI%20SDK-7-black?style=flat-square" alt="Vercel AI SDK 7"></a>
-  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node-24%2B-brightgreen?style=flat-square" alt="Node 24+"></a>
-  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License: MIT"></a>
-</p>
-
 ```bash
 node ace add adonis-ai-kit
 ```
@@ -208,66 +200,89 @@ flowchart LR
 
 ## Frequently asked questions
 
-### What is Adonis AI Kit?
+::: details What is Adonis AI Kit?
 
 It is the AI library for AdonisJS 7: one native API for text, structured output,
 streaming, agents, tools, MCP servers, ACP coding agents, budgets and conversations across
 many providers. Install it with `node ace add adonis-ai-kit`.
 
-### Is this a Laravel AI equivalent for AdonisJS?
+:::
+
+::: details Is this a Laravel AI equivalent for AdonisJS?
 
 It fills the same role for AdonisJS 7: one library for providers, agents, tools, guardrails,
 budgets and conversations. It is built on the Vercel AI SDK rather than a PHP stack, and
 follows AdonisJS conventions (service provider, IoC container, Lucid, queue, transmit, auth).
 
-### Which LLM providers can I use?
+:::
+
+::: details Which LLM providers can I use?
 
 Any provider the AI SDK supports - OpenAI, Anthropic, Google Gemini, Groq, Mistral, xAI,
 Cohere, Perplexity, OpenRouter, Azure, Bedrock, Together AI, Cerebras, DeepInfra, Ollama and
 other OpenAI-compatible endpoints. The models.dev catalog resolves the provider package and
 pricing automatically.
 
-### What can I build with it?
+:::
+
+::: details What can I build with it?
 
 Chat and assistants with streaming, agents with tools and skills, structured extraction into
 Zod types, human-approved actions, MCP-backed coding helpers, and queued long-running
 generations. See [Agents & Manifests](/guide/agents) and
 [Tools & Security Guardrails](/guide/tools-guardrails).
 
-### What happens if a provider goes down or rate-limits me?
+:::
+
+::: details What happens if a provider goes down or rate-limits me?
 
 Configure `fallbackCascade` (or a per-call `models` chain) and the next provider takes over
 on 429, 5xx or network errors. Per-key circuit breakers stop retrying a dead provider, and
 fallback is refused after a tool has run.
 
-### Can a person approve an agent's actions before they run?
+:::
 
-Yes. Mark a tool `ask` and the run pauses with a pending approval. With `approvals.mode:
-'resumable'` a signed approval resumes the run later - after a restart or on another node.
+::: details Can a person approve an agent's actions before they run?
 
-### Can I use it with a React, Vue, Svelte or Inertia frontend?
+Yes. Mark a tool `ask` and the run pauses with a pending approval. With
+`approvals.mode: 'resumable'` a signed approval resumes the run later - after a restart or
+on another node.
+
+:::
+
+::: details Can I use it with a React, Vue, Svelte or Inertia frontend?
 
 Yes. `response.streamAI()` speaks SSE, and `mode: 'ui'` emits the AI SDK UI message stream,
 so `useChat`-style clients work with React, Vue, Svelte or Inertia.
 
-### How do I test code that calls AI models?
+:::
+
+::: details How do I test code that calls AI models?
 
 Use `adonis-ai-kit/testing`: `fakeModel` scripts responses and records calls, `fakeTools`
 asserts tool calls, and `withFakeAi` binds a fake manager into the container and restores it
 afterwards. No provider request, no API bill.
 
-### Do I need `@adonisjs/lucid`?
+:::
+
+::: details Do I need `@adonisjs/lucid`?
 
 No. Conversations default to the in-memory store and every optional peer is loaded lazily.
 Lucid is needed only for durable conversations, the cost sink and the BYOK tables.
 
-### Is it free?
+:::
+
+::: details Is it free?
 
 Yes - MIT licensed. You pay only your AI providers for what you use.
 
-### What are the requirements?
+:::
+
+::: details What are the requirements?
 
 Node 24 or later and `@adonisjs/core ^7.0.0`.
+
+:::
 
 ## Get started
 
