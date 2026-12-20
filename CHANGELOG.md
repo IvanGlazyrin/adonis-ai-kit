@@ -9,22 +9,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `lazyLogger(app, name?)` (`adonis-ai-kit/adonis`): a logger for modules that load before AdonisJS
   binds `logger`; resolves the logger on every call, no-op when missing, `child()` support.
-- `configure` registers `resources/agent-configs/**/*.md` and `resources/agent-skills/**/*`
-  (`AI_AGENT_META_FILES`) in `adonisrc.ts` `metaFiles` when the directories exist, so
-  `node ace serve --hmr` reloads on agent manifest changes. The kit still never watches files itself.
+- `configure` registers `resources/agent-configs/**/*.md` (`AI_AGENT_CONFIGS_META_FILE`) and
+  `resources/agent-skills/**/*` (`AI_AGENT_SKILLS_META_FILE`) in `adonisrc.ts` `metaFiles` when the
+  directories exist, so `node ace serve --hmr` reloads on agent manifest changes. The kit still never
+  watches files itself.
 
 ### Changed
 
 - Documentation restructured into one canonical guide per topic, with corrected facts,
-  unique meta descriptions, mermaid zoom/pan and a dedicated skills page.
+  unique meta descriptions, mermaid zoom/pan, a dedicated skills page and an
+  "App helper -> kit API" recipe for migrating an existing app.
 - Shared call option/result types (`src/manager/call_types.ts`) replace duplicated overloads in
   `AiManager`, `ScopedAiManager`, `AgentRunner` and `ChatBuilder`.
 - Conversation stores share page-limit validation (`resolveConversationLimit`).
 - Queue jobs share `InjectableQueueJob` boilerplate.
-
-### Tooling
-
-- `npm run dup:check` (jscpd, >1% fails), `npm run test:coverage` (c8) and `npm run crap`.
+- Tooling: `npm run dup:check` (jscpd, >1% fails), `npm run test:coverage` (c8) and `npm run crap`.
 
 ## [1.6.0] - 2026-12-09
 

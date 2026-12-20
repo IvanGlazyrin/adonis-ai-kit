@@ -160,8 +160,8 @@ metaFiles: [
 ],
 ```
 
-An existing entry is kept untouched. `AI_AGENT_CONFIGS_META_FILE`, `AI_AGENT_SKILLS_META_FILE` and
-`AI_AGENT_META_FILES` export these patterns. The kit itself never calls
+An existing entry is kept untouched. `AI_AGENT_CONFIGS_META_FILE` and
+`AI_AGENT_SKILLS_META_FILE` export these patterns; `AI_AGENT_META_FILES` exports both. The kit itself never calls
 `node:fs.watch`; HMR is fully AdonisJS-owned. On reload the process restarts instead of
 reopening resources in place: `AiProvider.start()` registers `app.terminating` once, so
 `shutdown()` runs on termination, and `warmup` apps skip optional wiring. Agent manifests,

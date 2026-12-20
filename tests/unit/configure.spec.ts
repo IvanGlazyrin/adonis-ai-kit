@@ -181,11 +181,15 @@ test.group('configure', (group) => {
     mkdirSync(join(root, 'resources/agent-skills'), { recursive: true })
 
     await runConfigure(root)
+    await runConfigure(root)
 
     const rc = readFileSync(join(root, 'adonisrc.ts'), 'utf-8')
     assert.include(rc, './config/ai.ts')
-    assert.include(rc, './resources/agent-configs/**/*.md')
-    assert.include(rc, './resources/agent-skills/**/*')
+    // both patterns are registered once, with reloadServer: true, after a second run
+    assert.lengthOf(rc.match(/pattern:\s*'\.\/resources\/agent-configs\/\*\*\/\*\.md'/g) ?? [], 1)
+    assert.lengthOf(rc.match(/pattern:\s*'\.\/resources\/agent-skills\/\*\*\/\*'/g) ?? [], 1)
+    assert.match(rc, /pattern:\s*'\.\/resources\/agent-configs\/\*\*\/\*\.md',\s*reloadServer:\s*true/)
+    assert.match(rc, /pattern:\s*'\.\/resources\/agent-skills\/\*\*\/\*',\s*reloadServer:\s*true/)
   })
 
   test('configure does not add agent meta files when the directories are absent', async ({ assert }) => {

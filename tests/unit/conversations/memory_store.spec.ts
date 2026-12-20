@@ -1,6 +1,7 @@
 import { test } from '@japa/runner'
 import { MemoryConversationStore } from '../../../src/conversations/memory_store.js'
 import { ConversationConflictError } from '../../../src/conversations/errors.js'
+import { AiException } from '../../../src/errors.js'
 import { conversationStoreContract } from '../../../src/testing/conversation_store_contract.js'
 
 const userText = (text: string) => ({ role: 'user' as const, content: text })
@@ -80,9 +81,13 @@ test('list rejects an invalid limit and cursor', async ({ assert }) => {
   const store = new MemoryConversationStore()
   for (const limit of [0, 101, 1.5]) {
     const err = await rejectionOf(() => store.list('user:1', { limit }))
+    assert.instanceOf(err, AiException)
+    assert.equal((err as AiException).code, 'E_AI_INVALID_ARGUMENT')
     assert.equal((err as Error).message, 'limit must be an integer from 1 to 100')
   }
   const badCursor = await rejectionOf(() => store.list('user:1', { cursor: 'nope' }))
+  assert.instanceOf(badCursor, AiException)
+  assert.equal((badCursor as AiException).code, 'E_AI_INVALID_ARGUMENT')
   assert.equal((badCursor as Error).message, 'cursor is not valid for this store')
 })
 

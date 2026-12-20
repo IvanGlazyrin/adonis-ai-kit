@@ -26,8 +26,15 @@ function resolveLogger(app: unknown, name?: string): ResolvedLogger | undefined 
     return undefined
   }
   if (!logger) return undefined
-  if (!name) return { logger, prefix: '' }
-  if (logger.child) return { logger: logger.child(name), prefix: '' }
+  if (name === undefined) return { logger, prefix: '' }
+  if (logger.child) {
+    try {
+      const child = logger.child(name)
+      if (child) return { logger: child, prefix: '' }
+    } catch {
+      // a malformed child() falls back to prefixing
+    }
+  }
   return { logger, prefix: `[${name}] ` }
 }
 

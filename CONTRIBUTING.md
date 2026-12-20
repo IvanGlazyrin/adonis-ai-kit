@@ -28,7 +28,8 @@ npm run test:regression   # runs against the build, so run `npm run build` first
 - `npm run test:coverage` — c8 coverage (`coverage/lcov.info`); informational until 1.7.0.
 - `npm run crap` — prints the CRAP report from `crap-check.config.json`. The baseline has functions above 30: a new one is a regression to fix, existing ones are tracked for 1.7.0.
 
-(On Windows worktrees where MSYS2 git is first on `PATH`, point `GIT_WORK_TREE` at the worktree so crap-check finds its config; CI on ubuntu is unaffected.)
+If crap-check cannot find its config under a worktree, set `GIT_WORK_TREE` to the worktree path
+(for example on Windows when MSYS2 git is first on `PATH`); CI on ubuntu is unaffected.
 
 To work on the documentation site, run `npm run docs:dev`. `npm run docs:build` builds it.
 

@@ -28,6 +28,41 @@ test('lazyLogger is a no-op without a logger and never throws', ({ assert }) => 
   assert.doesNotThrow(() => lazyLogger(undefined).error('y'))
 })
 
+test('lazyLogger is a no-op when the container has no make or make returns undefined', ({ assert }) => {
+  const seen: string[] = []
+  assert.doesNotThrow(() => lazyLogger({ container: {} }).info('no make'))
+  assert.doesNotThrow(() => lazyLogger({ container: { make: () => undefined } }).warn('no logger'))
+  assert.deepEqual(seen, [])
+})
+
+test('lazyLogger never throws on a malformed child logger and falls back to prefixing', ({ assert }) => {
+  const seen: string[] = []
+  const throwingChild = {
+    container: {
+      make: () => ({
+        info: (m: string) => seen.push(m),
+        warn() {}, error() {},
+        child: () => {
+          throw new Error('boom')
+        },
+      }),
+    },
+  }
+  assert.doesNotThrow(() => lazyLogger(throwingChild, 'root').child('db').info('boom'))
+
+  const undefinedChild = {
+    container: {
+      make: () => ({
+        info: (m: string) => seen.push(m),
+        warn() {}, error() {},
+        child: () => undefined,
+      }),
+    },
+  }
+  assert.doesNotThrow(() => lazyLogger(undefinedChild, 'root').child('db').info('bang'))
+  assert.deepEqual(seen, ['[root.db] boom', '[root.db] bang'])
+})
+
 test('lazyLogger child uses logger.child and prefixes the name otherwise', ({ assert }) => {
   const seen: string[] = []
   const withChild = {

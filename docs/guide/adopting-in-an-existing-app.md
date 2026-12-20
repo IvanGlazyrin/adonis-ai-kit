@@ -24,7 +24,10 @@ node ace add adonis-ai-kit
 
 `configure` registers the provider and commands, defines the env variables, creates
 `config/ai.ts` (an existing file is kept), and adds `./config/ai.ts` to `metaFiles` with
-`reloadServer: true` (idempotently). The resulting `adonisrc.ts` contains:
+`reloadServer: true` (idempotently). When `resources/agent-configs` or `resources/agent-skills`
+exist, it also adds their patterns with `reloadServer: true`. Re-run
+`node ace configure adonis-ai-kit` after creating either directory so HMR picks up agent
+manifest changes. The resulting `adonisrc.ts` contains:
 
 ```ts
 // adonisrc.ts
@@ -44,6 +47,10 @@ export default defineConfig({
       pattern: './config/ai.ts',
       reloadServer: true,
     },
+    // only when resources/agent-configs exists
+    { pattern: './resources/agent-configs/**/*.md', reloadServer: true },
+    // only when resources/agent-skills exists
+    { pattern: './resources/agent-skills/**/*', reloadServer: true },
   ],
 })
 ```
@@ -178,7 +185,8 @@ const headers = model?.headers
 **Model test.** Probing a provider with your own client is `ai.testModel` (or `testLanguageModel`):
 
 ```ts
-const result = await ai.testModel('openai/gpt-6-sol') // { ok, provider, model, latencyMs, safeMessage? }
+const ai = await ctx.containerResolver.make('ai')
+const result = await ai.testModel('openai/gpt-6-sol') // { ok, provider, model, latencyMs, response?, errorClass?, safeMessage? }
 ```
 
 **Thin wrappers.** Keep only domain fields in the app; subclass or compose the kit
