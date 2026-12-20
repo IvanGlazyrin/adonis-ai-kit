@@ -1,10 +1,11 @@
 ---
-description: "Adonis AI Kit - production-ready AI and agent workflows for AdonisJS 7: provider fallback, guardrails, budgets, MCP and ACP agents."
+title: AI library for AdonisJS
+description: "Adonis AI Kit is an AI library for AdonisJS 7: providers, agents, tools, guardrails, budgets, streaming, MCP and ACP on the Vercel AI SDK v7."
 layout: home
 
 hero:
   name: "Adonis AI Kit"
-  text: "AI and agent workflows for AdonisJS 7"
+  text: "The AI library for AdonisJS"
   tagline: "Vercel AI SDK v7, multi-provider cascading fallback, circuit breakers, tool security guardrails, token budget tracking, and ACP coding agents."
   actions:
     - theme: brand
@@ -37,3 +38,12 @@ features:
     details: Securely mount stdio or HTTP Model Context Protocol servers with deny-by-default policies, untrusted text sanitization, and anti-rug-pull pins.
     icon: ðŸ”Œ
 ---
+
+## AI library for AdonisJS
+
+Adonis AI Kit is the AI library for AdonisJS 7. It wraps the Vercel AI SDK v7 with
+provider fallback and circuit breakers, deny-by-default tool guardrails, token budgets,
+Lucid-backed conversations, SSE streaming, MCP servers as tools and ACP coding agents —
+using AdonisJS conventions (service provider, IoC container, Lucid, queue, transmit, auth).
+
+Start with the [quick start](/guide/quick-start), or read [why the kit exists](/guide/introduction).

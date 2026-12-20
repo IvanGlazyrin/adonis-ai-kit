@@ -23,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `AiManager`, `ScopedAiManager`, `AgentRunner` and `ChatBuilder`.
 - Conversation stores share page-limit validation (`resolveConversationLimit`).
 - Queue jobs share `InjectableQueueJob` boilerplate.
+- The docs landing page and README now lead with "AI library for AdonisJS"; the npm description and
+  keywords match, and the docs site emits `SoftwareApplication` JSON-LD.
 - Tooling: `npm run dup:check` (jscpd, >1% fails), `npm run test:coverage` (c8) and `npm run crap`.
 
 ## [1.6.0] - 2026-12-09

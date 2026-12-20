@@ -1,10 +1,12 @@
 {
   "name": "adonis-ai-kit",
   "version": "1.6.1",
-  "description": "Production-ready AI & Agentic workflow kit for AdonisJS 7 (Vercel AI SDK v7, multi-provider fallbacks, ACP & token budget enforcement)",
+  "description": "AI library for AdonisJS 7: production-ready AI & Agentic workflow kit (Vercel AI SDK v7, multi-provider fallbacks, ACP & token budget enforcement)",
   "keywords": [
     "adonisjs",
     "adonisjs-7",
+    "adonisjs-ai",
+    "ai-library",
     "ai",
     "llm",
     "prism",

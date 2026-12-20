@@ -1,6 +1,8 @@
 # adonis-ai-kit
 
-An AI toolkit for AdonisJS 7, built on the Vercel AI SDK 7: provider fallback, circuit breakers, a tool registry that denies by default, cost tracking, MCP servers as tools, and ACP coding agents.
+**The AI library for AdonisJS 7.** Provider fallback, circuit breakers, a tool registry that denies by default, cost tracking, MCP servers as tools, and ACP coding agents, built on the Vercel AI SDK 7.
+
+Looking for an AI library for AdonisJS? `adonis-ai-kit` brings text, structured output, streaming, agents, tools, budgets and persistent conversations to AdonisJS apps with native conventions (service provider, IoC container, Lucid, queue, transmit, auth).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![npm](https://img.shields.io/npm/v/adonis-ai-kit.svg)](https://www.npmjs.com/package/adonis-ai-kit)

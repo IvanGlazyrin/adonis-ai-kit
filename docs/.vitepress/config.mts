@@ -7,7 +7,7 @@ const { version: PACKAGE_VERSION } = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
 ) as { version: string }
 const DEFAULT_DESCRIPTION =
-  'AI toolkit for AdonisJS 7 on the Vercel AI SDK v7: provider fallback, circuit breakers, tool guardrails, cost tracking, MCP and ACP agents.'
+  'AI library for AdonisJS 7 on the Vercel AI SDK v7: provider fallback, circuit breakers, tool guardrails, cost tracking, MCP and ACP agents.'
 
 export default withMermaid(defineConfig({
   title: 'Adonis AI Kit',
@@ -27,7 +27,22 @@ export default withMermaid(defineConfig({
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/adonis-ai-kit/favicon.svg' }],
     ['meta', { name: 'google-site-verification', content: 'lucHZTuy3ij7UqYK0JsXB6itVkC43D-Nd7q3vzD5qPs' }],
     ['meta', { name: 'theme-color', content: '#5A45FF' }],
-    ['meta', { name: 'keywords', content: 'adonisjs, adonisjs 7, ai, llm, vercel ai sdk, mcp, acp, circuit breaker, token budget, sse streaming' }],
+    ['meta', { name: 'keywords', content: 'adonisjs, adonisjs 7, adonis ai kit, ai library for adonisjs, adonisjs ai, adonisjs llm, adonisjs agents, ai, llm, vercel ai sdk, mcp, acp, circuit breaker, token budget, sse streaming' }],
+    [
+      'script',
+      { type: 'application/ld+json', id: 'adonis-ai-kit-jsonld' },
+      JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'SoftwareApplication',
+        name: 'Adonis AI Kit',
+        applicationCategory: 'DeveloperApplication',
+        operatingSystem: 'Any',
+        url: SITE_URL,
+        description: DEFAULT_DESCRIPTION,
+        programmingLanguage: 'TypeScript',
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      }),
+    ],
   ],
 
   transformHead({ pageData }) {
