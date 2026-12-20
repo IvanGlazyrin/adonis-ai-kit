@@ -1,4 +1,3 @@
-import type { z } from 'zod'
 import type { AgentLoader, AgentPromptConfig } from '../agents/loader.js'
 import { AgentRunner, type AgentRunnerOptions } from '../agents/agent_runner.js'
 import type { CostTracker } from '../budget/cost_tracker.js'
@@ -25,6 +24,14 @@ import type {
   StreamTextResult,
 } from '../types.js'
 import { createChatBuilder, type ChatBuilder } from './chat_builder.js'
+import type {
+  GenerateTextBlockingOptions,
+  GenerateTextBlockingResult,
+  GenerateTextSchemaOptions,
+  StreamTextBlockingOptions,
+  StreamTextBlockingResult,
+  StreamTextSchemaOptions,
+} from './call_types.js'
 
 /** Root manager contract required by `ScopedAiManager`. */
 export interface RootAiManager {
@@ -50,20 +57,11 @@ export interface RootAiManager {
     target: ResolvedModel | ModelTestTarget | string,
     options?: Omit<TestModelOptions, 'factory' | 'resolver'>
   ): Promise<ModelTestResult>
-  generateText<T>(
-    options: GenerateTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<GenerateTextResult<T> & { output: T }>
-  generateText<T>(options: GenerateTextOptions<T> & { schema: z.ZodType<T> }): Promise<GenerateTextResult<T>>
+  generateText<T>(options: GenerateTextBlockingOptions<T>): Promise<GenerateTextBlockingResult<T>>
+  generateText<T>(options: GenerateTextSchemaOptions<T>): Promise<GenerateTextResult<T>>
   generateText(options: GenerateTextOptions): Promise<GenerateTextResult>
-  streamText<T>(
-    options: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<
-    StreamTextResult<T> & {
-      output: Promise<T>
-      consume(): Promise<GenerateTextResult<T> & { output: T }>
-    }
-  >
-  streamText<T>(options: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  streamText<T>(options: StreamTextBlockingOptions<T>): Promise<StreamTextBlockingResult<T>>
+  streamText<T>(options: StreamTextSchemaOptions<T>): Promise<StreamTextResult<T>>
   streamText(options: StreamTextOptions): Promise<StreamTextResult>
   generateObject<T>(options: GenerateObjectOptions<T>): Promise<GenerateObjectResult<T>>
 }
@@ -271,10 +269,8 @@ export class ScopedAiManager {
     return this.root.testModel(target, options)
   }
 
-  generateText<T>(
-    options: GenerateTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<GenerateTextResult<T> & { output: T }>
-  generateText<T>(options: GenerateTextOptions<T> & { schema: z.ZodType<T> }): Promise<GenerateTextResult<T>>
+  generateText<T>(options: GenerateTextBlockingOptions<T>): Promise<GenerateTextBlockingResult<T>>
+  generateText<T>(options: GenerateTextSchemaOptions<T>): Promise<GenerateTextResult<T>>
   generateText(options: GenerateTextOptions): Promise<GenerateTextResult>
   generateText<T = unknown>(options: GenerateTextOptions<T>): Promise<GenerateTextResult<T>> {
     return this.root.generateText(this.mergedCallOptions(options) as GenerateTextOptions) as Promise<
@@ -282,15 +278,8 @@ export class ScopedAiManager {
     >
   }
 
-  streamText<T>(
-    options: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<
-    StreamTextResult<T> & {
-      output: Promise<T>
-      consume(): Promise<GenerateTextResult<T> & { output: T }>
-    }
-  >
-  streamText<T>(options: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  streamText<T>(options: StreamTextBlockingOptions<T>): Promise<StreamTextBlockingResult<T>>
+  streamText<T>(options: StreamTextSchemaOptions<T>): Promise<StreamTextResult<T>>
   streamText(options: StreamTextOptions): Promise<StreamTextResult>
   streamText<T = unknown>(options: StreamTextOptions<T>): Promise<StreamTextResult<T>> {
     return this.root.streamText(this.mergedCallOptions(options) as StreamTextOptions) as Promise<

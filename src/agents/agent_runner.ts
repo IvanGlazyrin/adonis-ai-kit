@@ -22,6 +22,14 @@ import type {
   StreamTextResult,
 } from '../types.js'
 import { AiException } from '../errors.js'
+import type {
+  GenerateTextBlockingOptions,
+  GenerateTextBlockingResult,
+  GenerateTextSchemaOptions,
+  StreamTextBlockingOptions,
+  StreamTextBlockingResult,
+  StreamTextSchemaOptions,
+} from '../manager/call_types.js'
 import { combineSignals, composeEventHandlers, composeFallbackHandlers, forwardableConversation, mergeConversationDefaults } from '../manager/scoped_manager.js'
 import { composeOnDemandPrompt, type AgentPromptConfig } from './loader.js'
 import type { ToolPermission } from './manifest.js'
@@ -44,20 +52,11 @@ export interface AgentManagerClient {
     ): Promise<GenerateTextResult>
     resume(id: string, owner: string, callOptions?: ResumeCallOptions): Promise<GenerateTextResult>
   }
-  generateText<T>(
-    options: GenerateTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<GenerateTextResult<T> & { output: T }>
-  generateText<T>(options: GenerateTextOptions<T> & { schema: z.ZodType<T> }): Promise<GenerateTextResult<T>>
+  generateText<T>(options: GenerateTextBlockingOptions<T>): Promise<GenerateTextBlockingResult<T>>
+  generateText<T>(options: GenerateTextSchemaOptions<T>): Promise<GenerateTextResult<T>>
   generateText(options: GenerateTextOptions): Promise<GenerateTextResult>
-  streamText<T>(
-    options: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<
-    StreamTextResult<T> & {
-      output: Promise<T>
-      consume(): Promise<GenerateTextResult<T> & { output: T }>
-    }
-  >
-  streamText<T>(options: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  streamText<T>(options: StreamTextBlockingOptions<T>): Promise<StreamTextBlockingResult<T>>
+  streamText<T>(options: StreamTextSchemaOptions<T>): Promise<StreamTextResult<T>>
   streamText(options: StreamTextOptions): Promise<StreamTextResult>
   generateObject<T>(options: GenerateObjectOptions<T>): Promise<GenerateObjectResult<T>>
 }
@@ -146,20 +145,9 @@ interface SharedCallFields {
   metadata?: Record<string, unknown>
 }
 
-interface SharedCallOptions {
+interface SharedCallOptions extends SharedCallFields {
   agentName: string
   system: string
-  model?: string
-  provider?: string
-  models?: Array<ResolvedModel | string>
-  temperature?: number
-  maxOutputTokens?: number
-  budget?: CallBudget
-  fallbackOnCredentialErrors?: boolean
-  onEvent?: (event: AiEvent) => void | Promise<void>
-  onFallback?: (event: FallbackEvent) => unknown
-  abortSignal?: AbortSignal
-  metadata?: Record<string, unknown>
 }
 
 export class AgentRunner {
@@ -646,15 +634,8 @@ export class AgentRunner {
   /**
    * Streams responses with agent instructions, skills, and budget attribution.
    */
-  runStream<T>(
-    promptOrOptions: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<
-    StreamTextResult<T> & {
-      output: Promise<T>
-      consume(): Promise<GenerateTextResult<T> & { output: T }>
-    }
-  >
-  runStream<T>(promptOrOptions: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  runStream<T>(promptOrOptions: StreamTextBlockingOptions<T>): Promise<StreamTextBlockingResult<T>>
+  runStream<T>(promptOrOptions: StreamTextSchemaOptions<T>): Promise<StreamTextResult<T>>
   runStream(promptOrOptions: string | StreamTextOptions): Promise<StreamTextResult>
   async runStream<T = unknown>(promptOrOptions: string | StreamTextOptions<T>): Promise<StreamTextResult<T>> {
     const baseOpts: StreamTextOptions =
@@ -674,15 +655,8 @@ export class AgentRunner {
   }
 
   /** Alias of `runStream()`. */
-  stream<T>(
-    promptOrOptions: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<
-    StreamTextResult<T> & {
-      output: Promise<T>
-      consume(): Promise<GenerateTextResult<T> & { output: T }>
-    }
-  >
-  stream<T>(promptOrOptions: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  stream<T>(promptOrOptions: StreamTextBlockingOptions<T>): Promise<StreamTextBlockingResult<T>>
+  stream<T>(promptOrOptions: StreamTextSchemaOptions<T>): Promise<StreamTextResult<T>>
   stream(promptOrOptions: string | StreamTextOptions): Promise<StreamTextResult>
   stream<T = unknown>(promptOrOptions: string | StreamTextOptions<T>): Promise<StreamTextResult<T>> {
     return this.runStream(promptOrOptions as StreamTextOptions) as Promise<StreamTextResult<T>>

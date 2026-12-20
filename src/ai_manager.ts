@@ -1,5 +1,4 @@
 import { generateText, Output, type LanguageModel, type StopCondition, type ToolSet } from 'ai'
-import type { z } from 'zod'
 import type { AgentLoader, AgentPromptConfig } from './agents/loader.js'
 import { AgentRunner, type AgentRunnerOptions } from './agents/agent_runner.js'
 import { ApprovalSignatureError } from './approvals/errors.js'
@@ -41,6 +40,14 @@ import {
 } from './manager/call_helpers.js'
 import { createChatBuilder, type ChatBuilder } from './manager/chat_builder.js'
 import { type AttemptContext, type ChainRequest, executeWithFallback } from './manager/fallback.js'
+import type {
+  GenerateTextBlockingOptions,
+  GenerateTextBlockingResult,
+  GenerateTextSchemaOptions,
+  StreamTextBlockingOptions,
+  StreamTextBlockingResult,
+  StreamTextSchemaOptions,
+} from './manager/call_types.js'
 import { ScopedAiManager } from './manager/scoped_manager.js'
 import { createDriver as buildDriver } from './manager/sdk_drivers.js'
 import { runStreamCall } from './manager/stream_call.js'
@@ -578,10 +585,8 @@ export class AiManager {
   }
 
   /** Generates text using the configured LLM provider with fallback, budget accounting, and tool guard. */
-  generateText<T>(
-    options: GenerateTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<GenerateTextResult<T> & { output: T }>
-  generateText<T>(options: GenerateTextOptions<T> & { schema: z.ZodType<T> }): Promise<GenerateTextResult<T>>
+  generateText<T>(options: GenerateTextBlockingOptions<T>): Promise<GenerateTextBlockingResult<T>>
+  generateText<T>(options: GenerateTextSchemaOptions<T>): Promise<GenerateTextResult<T>>
   generateText(options: GenerateTextOptions): Promise<GenerateTextResult>
   async generateText<T = unknown>(options: GenerateTextOptions<T>): Promise<GenerateTextResult<T>> {
     return this.observedTextTurn(this.withConfigDefaults(options) as GenerateTextOptions) as Promise<
@@ -701,15 +706,8 @@ export class AiManager {
    * method returns, so they trigger fallback and the HTTP layer can still send proper headers.
    * Token usage is recorded when the stream ends or is aborted.
    */
-  streamText<T>(
-    options: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<
-    StreamTextResult<T> & {
-      output: Promise<T>
-      consume(): Promise<GenerateTextResult<T> & { output: T }>
-    }
-  >
-  streamText<T>(options: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  streamText<T>(options: StreamTextBlockingOptions<T>): Promise<StreamTextBlockingResult<T>>
+  streamText<T>(options: StreamTextSchemaOptions<T>): Promise<StreamTextResult<T>>
   streamText(options: StreamTextOptions): Promise<StreamTextResult>
   async streamText<T = unknown>(options: StreamTextOptions<T>): Promise<StreamTextResult<T>> {
     const resolvedOptions = this.withConfigDefaults(options)

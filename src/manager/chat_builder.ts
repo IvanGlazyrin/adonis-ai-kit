@@ -16,22 +16,21 @@ import type {
   StreamTextResult,
   ToolGuardOptions,
 } from '../types.js'
+import type {
+  GenerateTextBlockingOptions,
+  GenerateTextBlockingResult,
+  GenerateTextSchemaOptions,
+  StreamTextBlockingOptions,
+  StreamTextBlockingResult,
+  StreamTextSchemaOptions,
+} from './call_types.js'
 
 export interface ChatTarget {
-  generateText<T>(
-    options: GenerateTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<GenerateTextResult<T> & { output: T }>
-  generateText<T>(options: GenerateTextOptions<T> & { schema: z.ZodType<T> }): Promise<GenerateTextResult<T>>
+  generateText<T>(options: GenerateTextBlockingOptions<T>): Promise<GenerateTextBlockingResult<T>>
+  generateText<T>(options: GenerateTextSchemaOptions<T>): Promise<GenerateTextResult<T>>
   generateText(options: GenerateTextOptions): Promise<GenerateTextResult>
-  streamText<T>(
-    options: StreamTextOptions<T> & { schema: z.ZodType<T>; approvals?: 'blocking' }
-  ): Promise<
-    StreamTextResult<T> & {
-      output: Promise<T>
-      consume(): Promise<GenerateTextResult<T> & { output: T }>
-    }
-  >
-  streamText<T>(options: StreamTextOptions<T> & { schema: z.ZodType<T> }): Promise<StreamTextResult<T>>
+  streamText<T>(options: StreamTextBlockingOptions<T>): Promise<StreamTextBlockingResult<T>>
+  streamText<T>(options: StreamTextSchemaOptions<T>): Promise<StreamTextResult<T>>
   streamText(options: StreamTextOptions): Promise<StreamTextResult>
 }
 
