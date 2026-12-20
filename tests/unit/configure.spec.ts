@@ -76,6 +76,10 @@ async function runConfigure(root: string, publishMigration = false) {
 }
 
 test.group('configure', (group) => {
+  // Each test boots a real AdonisJS app through Ignitor (some boot it twice). CI runners are
+  // slower than the 2s Japa default, which produced "Test timeout" on the double-run tests.
+  group.each.timeout(30_000)
+
   let root: string
 
   group.each.setup(() => {
