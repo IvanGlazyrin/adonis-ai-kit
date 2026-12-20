@@ -73,7 +73,7 @@ const result = await ai.generateText({
 
 console.log(result.text)
 console.log(result.usage) // input/output tokens
-console.log(result.costUsd) // when pricing is known
+console.log(result.costUsd) // 0 when pricing is unknown; undefined if cost recording failed
 ```
 
 ## Capabilities
@@ -157,7 +157,7 @@ For text, the kit works with any provider the AI SDK supports:
 - Together AI, Cerebras, DeepInfra
 - Ollama and any OpenAI-compatible endpoint
 
-Each protocol maps to its AI SDK package automatically; a custom `npmPackage` is also accepted.
+Each protocol maps to its AI SDK package automatically; a custom `npm` package is also accepted in a `models` chain entry.
 
 ## What's inside
 
@@ -167,9 +167,11 @@ Each subpath is its own entry point; unused parts never load.
 | --- | --- |
 | `adonis-ai-kit` | `AiManager`, config, errors and core types |
 | `adonis-ai-kit/services/main` | the `ai` singleton |
+| `adonis-ai-kit/core` | the kit without the AdonisJS HTTP layer (for workers and scripts) |
+| `adonis-ai-kit/types` | shared TypeScript types (used by scaffolded agents) |
 | `adonis-ai-kit/adonis` | provider lifecycle, container helpers, HMR, auth scoping, error mapping |
 | `adonis-ai-kit/agents` | `AgentRunner`, Markdown manifests, skills, sub-agents |
-| `adonis-ai-kit/models` | model factory, resolver, catalog-backed keys, `testModel` |
+| `adonis-ai-kit/models` | model factory, resolver, catalog-backed keys, `testLanguageModel` |
 | `adonis-ai-kit/guard` | `ToolRegistry`, permissions, confirmations, schemas |
 | `adonis-ai-kit/budget` | `CostTracker`, `BudgetEnforcer`, per-call budgets |
 | `adonis-ai-kit/events` | `AiEvent`, observers, `EventBuffer` |
