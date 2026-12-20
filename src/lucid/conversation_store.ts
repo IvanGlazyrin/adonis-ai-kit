@@ -7,6 +7,7 @@ import {
   ConversationCorruptError,
   ConversationNotFoundError,
 } from '../conversations/errors.js'
+import { resolveConversationLimit } from '../conversations/types.js'
 import type {
   ConversationChange,
   ConversationListResult,
@@ -25,9 +26,6 @@ export const DEFAULT_MESSAGES_TABLE = 'ai_conversation_messages'
 export const DEFAULT_LUCID_CONVERSATIONS_TABLE = DEFAULT_CONVERSATIONS_TABLE
 /** Alias of `DEFAULT_MESSAGES_TABLE`. */
 export const DEFAULT_LUCID_MESSAGES_TABLE = DEFAULT_MESSAGES_TABLE
-
-const DEFAULT_LIMIT = 20
-const MAX_LIMIT = 100
 
 export interface LucidConversationStoreOptions {
   connection?: string
@@ -262,10 +260,7 @@ export class LucidConversationStore implements ConversationStore {
   }
 
   async list(owner: string, page: ConversationPage = {}): Promise<ConversationListResult> {
-    const limit = page.limit ?? DEFAULT_LIMIT
-    if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
-      throw new AiException(`limit must be an integer from 1 to ${MAX_LIMIT}`, 'E_AI_INVALID_ARGUMENT')
-    }
+    const limit = resolveConversationLimit(page)
     const cursor = page.cursor !== undefined ? decodeCursor(page.cursor) : undefined
 
     const query = this.client()

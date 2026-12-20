@@ -1,4 +1,5 @@
 import type { ModelMessage } from 'ai'
+import { AiException } from '../errors.js'
 
 /** A JSON value. The kit stores `state` as JSON, so an adapter must be able to serialize it. */
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
@@ -26,6 +27,21 @@ export interface ConversationPage {
   limit?: number
   /** Opaque cursor from the previous page's `nextCursor`. */
   cursor?: string
+}
+
+export const DEFAULT_CONVERSATION_PAGE_LIMIT = 20
+export const MAX_CONVERSATION_PAGE_LIMIT = 100
+
+/** Validates a page limit the same way for every `ConversationStore`. */
+export function resolveConversationLimit(page: ConversationPage = {}): number {
+  const limit = page.limit ?? DEFAULT_CONVERSATION_PAGE_LIMIT
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_CONVERSATION_PAGE_LIMIT) {
+    throw new AiException(
+      `limit must be an integer from 1 to ${MAX_CONVERSATION_PAGE_LIMIT}`,
+      'E_AI_INVALID_ARGUMENT'
+    )
+  }
+  return limit
 }
 
 export interface ConversationListResult {

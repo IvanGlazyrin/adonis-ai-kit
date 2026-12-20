@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { AiException } from '../errors.js'
 import { ConversationConflictError, ConversationNotFoundError } from './errors.js'
+import { resolveConversationLimit } from './types.js'
 import type {
   ConversationChange,
   ConversationListResult,
@@ -9,9 +10,6 @@ import type {
   ConversationStore,
   ConversationSummary,
 } from './types.js'
-
-const DEFAULT_LIMIT = 20
-const MAX_LIMIT = 100
 
 /** A record as kept in memory: JSON text, so every read and write is a copy. */
 interface StoredRecord extends Omit<ConversationRecord, 'createdAt' | 'updatedAt'> {
@@ -83,10 +81,7 @@ export class MemoryConversationStore implements ConversationStore {
   }
 
   async list(owner: string, page: ConversationPage = {}): Promise<ConversationListResult> {
-    const limit = page.limit ?? DEFAULT_LIMIT
-    if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
-      throw new AiException(`limit must be an integer from 1 to ${MAX_LIMIT}`, 'E_AI_INVALID_ARGUMENT')
-    }
+    const limit = resolveConversationLimit(page)
     const offset = page.cursor === undefined ? 0 : Number(page.cursor)
     if (!Number.isInteger(offset) || offset < 0) {
       throw new AiException('cursor is not valid for this store', 'E_AI_INVALID_ARGUMENT')

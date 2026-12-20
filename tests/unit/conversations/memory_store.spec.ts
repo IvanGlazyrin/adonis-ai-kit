@@ -76,6 +76,16 @@ test("list returns only the owner's conversations, paginated", async ({ assert }
   }
 })
 
+test('list rejects an invalid limit and cursor', async ({ assert }) => {
+  const store = new MemoryConversationStore()
+  for (const limit of [0, 101, 1.5]) {
+    const err = await rejectionOf(() => store.list('user:1', { limit }))
+    assert.equal((err as Error).message, 'limit must be an integer from 1 to 100')
+  }
+  const badCursor = await rejectionOf(() => store.list('user:1', { cursor: 'nope' }))
+  assert.equal((badCursor as Error).message, 'cursor is not valid for this store')
+})
+
 test('delete by a foreign owner returns false and keeps the conversation', async ({ assert }) => {
   const store = new MemoryConversationStore()
   const record = await store.create('user:1')
