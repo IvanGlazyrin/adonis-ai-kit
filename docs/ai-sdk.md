@@ -604,78 +604,38 @@ const turn = await ai.generateText({
 
 The store retains the complete record, while only the trimmed context is sent to the model.
 
-### Database Store (Lucid ORM Adapter)
+### Database Store (Lucid ORM)
 
-By default, an in-memory store is used (`store.durable === false`): a restart drops every conversation, and in `NODE_ENV=production` a warning is logged. The kit has no database dependency; in production, write an adapter that implements `ConversationStore` (`create`, `load`, `append`, `list`, `delete`, and `durable: true`) and configure it:
+By default an in-memory store is used (`store.durable === false`): a restart drops every conversation, and in `NODE_ENV=production` a warning is logged. With `@adonisjs/lucid` installed, `conversations: { durable: true }` (or `{ store: 'lucid' }`) auto-wires a durable `LucidConversationStore`; publish and run the migration with `node ace ai:migrate` (or `node ace migration:run`). See [Lucid persistence](./guide/lucid.md).
 
 ```ts
 // config/ai.ts
 import { defineConfig } from 'adonis-ai-kit'
-import { LucidConversationStore } from '#services/lucid_conversation_store' // your adapter
 
 export default defineConfig({
   // ...providers
   conversations: {
-    store: new LucidConversationStore(),
+    store: 'lucid',
+    connection: 'pg', // optional: a Lucid connection name
   },
 })
 ```
 
-`append` must check `owner` and `expectedVersion` in one transaction and throw `ConversationNotFoundError` or `ConversationConflictError`.
+A custom store must implement `ConversationStore` (`create`, `load`, `append`, `list`, `delete`, and `durable: true`); `append` must check `owner` and `expectedVersion` in one transaction and throw `ConversationNotFoundError` or `ConversationConflictError`.
 
 #### Database Schema Migration
 
-A table layout that fits the store port:
-
-```ts
-// database/migrations/1700000000000_create_ai_conversations_table.ts
-import { BaseSchema } from '@adonisjs/lucid/schema'
-
-export default class extends BaseSchema {
-  protected conversationsTable = 'ai_conversations'
-  protected messagesTable = 'ai_conversation_messages'
-
-  async up() {
-    this.schema.createTable(this.conversationsTable, (table) => {
-      table.string('id').primary()
-      table.string('owner').notNullable()
-      table.string('agent_name').nullable()
-      table.integer('version').notNullable().defaultTo(0)
-      table.jsonb('state').nullable()
-      table.jsonb('metadata').nullable()
-      table.timestamp('created_at').notNullable()
-      table.timestamp('updated_at').notNullable()
-
-      table.index(['owner', 'updated_at'])
-    })
-
-    this.schema.createTable(this.messagesTable, (table) => {
-      table.increments('id')
-      table.string('conversation_id').references('id').inTable(this.conversationsTable).onDelete('CASCADE')
-      table.integer('seq').notNullable()
-      table.jsonb('message').notNullable()
-      table.timestamp('created_at').notNullable()
-
-      table.unique(['conversation_id', 'seq'])
-    })
-  }
-
-  async down() {
-    this.schema.dropTable(this.messagesTable)
-    this.schema.dropTable(this.conversationsTable)
-  }
-}
-```
+The migration shipped with the kit creates `ai_conversations` and `ai_conversation_messages`. Publish it with `node ace ai:migrate`, or copy the table layout from [Conversations & History](./guide/conversations.md).
 
 The kit provides a test contract to verify custom store implementations:
 
 ```ts
-// tests/unit/lucid_store.spec.ts
+// tests/unit/my_store.spec.ts
 import { test } from '@japa/runner'
 import { conversationStoreContract } from 'adonis-ai-kit/testing'
-import { LucidConversationStore } from '#services/lucid_conversation_store'
+import { MyStore } from '#services/my_store'
 
-for (const check of conversationStoreContract(() => new LucidConversationStore())) {
+for (const check of conversationStoreContract(() => new MyStore())) {
   test(`conversation store: ${check.name}`, () => check.run())
 }
 ```
@@ -1094,7 +1054,7 @@ import env from '#start/env'
 import { defineConfig, approvalSecret } from 'adonis-ai-kit'
 
 export default defineConfig({
-  // ...providers, conversations: { store: new LucidConversationStore() }
+  // ...providers, conversations: { store: 'lucid' }
   approvals: {
     secret: approvalSecret(env.get('AI_APPROVAL_SECRET')), // At least 32 bytes
     ttlMs: 24 * 60 * 60 * 1000, // Pending approvals wait 24 hours (default)
@@ -1411,7 +1371,7 @@ A failure after a tool has executed throws the attempt's own error to prevent du
 The error classifier categorizes provider exceptions:
 
 - **Retryable / Failover Eligible:** `429` rate limit, `409` / `425` / `529` overloaded, `408` timeout, `5xx` server errors, network errors, and "no output generated".
-- **Fail-Fast (No Failover):** `400` invalid request, `401` / `403` auth errors, `404` model not found, and caller aborts (`abortSignal`, `stream.abort()`).
+- **Fail-Fast (No Failover):** `400` invalid request, `401` / `403` auth errors, `402` billing errors, `404` model not found, and caller aborts (`abortSignal`, `stream.abort()`).
 - **Context Limit (`prompt_too_long`):** Advances to the next model without counting against the circuit breaker.
 - **Exhausted Fallbacks:** When every candidate fails with a retryable error, or its breaker is open, the call throws `CascadingFallbackError` (`E_AI_FALLBACK_FAILED`). Its `attempts` array lists each provider, model and error. A non-retryable error is thrown as it is, without trying the next candidate.
 
@@ -1512,7 +1472,7 @@ for (const check of conversationStoreContract(() => new MyCustomStore())) {
 
 ## Ace CLI Commands
 
-`adonis-ai-kit` provides first-party commands for the AdonisJS **Ace CLI**:
+`adonis-ai-kit` provides first-party commands for the AdonisJS **Ace CLI**. The full command reference is in [Ace CLI Commands](./guide/ace.md).
 
 ### `ai:test` {#ai-test}
 

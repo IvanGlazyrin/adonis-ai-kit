@@ -115,4 +115,4 @@ Generated class implements `ConversationStore` (`adonis-ai-kit/conversations`): 
 
 ## Stubs {#stubs}
 
-`stubsRoot` + `codemods.makeUsingStub`. Kit stubs: `config/ai.stub`, `make/agent.stub`, `make/ai_event.stub`, `make/ai_job.stub`, `make/conversation_store.stub`, `make/fake_ai.stub`, `start/events.stub`, `migrations/create_ai_conversations_tables.stub`. Apps can override in `stubs/`.
+`stubsRoot` + `codemods.makeUsingStub`. Kit stubs: `config/ai.stub`, `make/agent.stub`, `make/ai_event.stub`, `make/ai_job.stub`, `make/conversation_store.stub`, `make/fake_ai.stub`, `make/scoped_ai_middleware.stub`, `make/transmit_routes.stub`, `start/events.stub`, `start/scheduler.stub`, `start/transmit.stub`, `app/exceptions/ai_handler.stub`, `migrations/create_ai_conversations_tables.stub`, `migrations/create_llm_cost_records_table.stub`, `migrations/create_user_llm_tables.stub`, `migrations/queue_jobs_schedules.stub` (see `stubs/main.ts`). Apps can override in `stubs/`.

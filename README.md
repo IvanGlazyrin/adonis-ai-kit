@@ -19,7 +19,7 @@ Full documentation: **[ivanglazyrin.github.io/adonis-ai-kit](https://ivanglazyri
 node ace add adonis-ai-kit
 ```
 
-This installs the package and runs its configure hook. The hook registers the provider and the Ace commands in `adonisrc.ts`, adds `OPENAI_API_KEY` to `.env`, validates `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` in `start/env.ts`, and creates `config/ai.ts` (an existing `config/ai.ts` is kept). Install the provider packages you use, for example `npm install @ai-sdk/openai`.
+This installs the package and runs its configure hook. The hook registers the provider and the Ace commands in `adonisrc.ts`, adds `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and a generated `AI_APPROVAL_SECRET` to `.env`, validates them in `start/env.ts`, and creates `config/ai.ts` (an existing `config/ai.ts` is kept). Install the provider packages you use, for example `npm install @ai-sdk/openai`.
 
 To install by hand, see [docs/guide/installation.md](docs/guide/installation.md). The package is named `adonis-ai-kit` on npm; the `adonis-ai` name belongs to another project.
 
@@ -84,7 +84,7 @@ export default class ChatController {
 }
 ```
 
-The `mode` is `sse` (default), `ui` (AI SDK UI message stream) or `text`. See [docs/guide/streaming.md](docs/guide/streaming.md).
+The `mode` is `sse` (default), `events`, `ui` (AI SDK UI message stream) or `text`. See [docs/guide/streaming.md](docs/guide/streaming.md).
 
 ## Features
 
@@ -115,8 +115,12 @@ Start with the [introduction](docs/guide/introduction.md), which also compares t
 git clone https://github.com/IvanGlazyrin/adonis-ai-kit.git
 cd adonis-ai-kit
 npm install
+npm run lint
 npm run typecheck
 npm test
+npm run test:coverage   # c8 lcov report
+npm run dup:check      # jscpd, fails above 1% duplication
+npm run crap           # complexity/coverage report (needs coverage first)
 npm run build
 npm run test:regression   # needs the build first
 npm run docs:dev          # the documentation site

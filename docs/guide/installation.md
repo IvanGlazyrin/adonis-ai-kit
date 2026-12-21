@@ -122,9 +122,11 @@ The `commands` entry adds `ai:test`, `ai:sync-catalog`, `ai:migrate`, `make:ai-a
 
 ## Using the kit without the HTTP layer
 
-`adonis-ai-kit/core` exports everything except the `response.streamAI()` macro and the `configure` hook: the manager,
-models, guards, budget, catalog, agents, MCP and approvals. Use it in a worker, a script, or another library that builds
-on the kit. Outside an AdonisJS process, default folders (`resources/agent-configs`, `storage/models`) resolve under the
+`adonis-ai-kit/core` is the kit without the AdonisJS HTTP layer: the manager, models, guards,
+budget, catalog, agents, approvals and events. It excludes the `response.streamAI()` macro, the
+`configure` hook, and the `adonis`, `conversations`, `lucid`, `mcp` and `queue` entry points.
+Use it in a worker, a script, or another library that builds on the kit. Outside an AdonisJS
+process, default folders (`resources/agent-configs`, `storage/models`) resolve under the
 working directory.
 
 ```ts

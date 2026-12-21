@@ -68,7 +68,7 @@ export default defineConfig({
 | `acp` | Default `permissionPolicy`, `inheritEnv`, `shareDriver`, and `env` for ACP drivers created lazily by `LanguageModelFactory` |
 | `jsonRecovery` | Default `jsonRecovery` flag for calls that pass `schema` (default `false`) |
 | `conversations` | `store` (a `ConversationStore`, `'memory'`, or `'lucid'`), `durable`, `connection`, `conversationsTable`, `messagesTable` (default: in memory; `'lucid'`/`durable` auto-wires `LucidConversationStore` when `@adonisjs/lucid` is present; see [Lucid persistence](/guide/lucid)) |
-| `mcp` | MCP servers whose tools are registered in the `ToolRegistry` |
+| `mcp` | MCP server definitions; call `ai.mcp.registerTools(ai.getToolRegistry())` to register their tools (see [MCP Servers as Tools](/guide/mcp-tools)) |
 | `approvals` | `mode`, `secret`, `ttlMs`, `allowVolatileStore` for `ask` tools |
 | `transmit` | Optional `@adonisjs/transmit` wiring: `true` or `{ channelFor, registerRoutes, routeHandlerModifier }` (see [Realtime Transmit](/guide/transmit)); also settable with `new AiProvider(app, { transmit })` |
 
@@ -89,8 +89,8 @@ const ai = new AiManager(defineConfig({ /* ... */ }), {
 })
 ```
 
-The fields are `logger`, `costTracker`, `toolRegistry`, `catalog`, `agentLoader`, `confirmation`, `mcp` and
-`circuitBreaker`. The positional form `new AiManager(config, logger, costTracker, ...)` still works and is deprecated.
+The fields are `logger`, `costTracker`, `toolRegistry`, `catalog`, `agentLoader`, `confirmation`, `mcp`,
+`circuitBreaker` and `observer`. The positional form `new AiManager(config, logger, costTracker, ...)` still works and is deprecated.
 
 ## Environment Variables
 

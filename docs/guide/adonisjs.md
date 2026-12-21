@@ -38,8 +38,8 @@ The provider needs no app-owned preloads and registers nothing in `start/`. Rout
 ## Container access
 
 The `'ai'` key holds an `AiManager`. `@adonisjs/core` module augmentation keeps `ContainerBindings.ai`
-and `EventsList` (`ai:call:started`, `ai:attempt:started`, `ai:step:finished`, `ai:fallback`,
-`ai:call:completed`, `ai:call:failed`, `ai:breaker:state`).
+and `EventsList` (`ai:call:*`, `ai:attempt:started`, `ai:step:finished`, `ai:fallback` /
+`ai:fallback_invoked`, `ai:breaker:state`, `ai:agent:*`, `ai:approval:*` and `ai:cost`).
 
 ```ts
 import app from '@adonisjs/core/services/app' // or `@adonisjs/core/services/*`
@@ -208,7 +208,7 @@ import {
   nodeEnvironment, usingVineJS,
 } from 'adonis-ai-kit/adonis'
 
-appMode(app)        // app.getMode(): run|console|repl|test|warmup (installed types say run|warmup; tolerant)
+appMode(app)        // app.getMode(): run|console|repl|test|warmup
 appEnvironment(app) // app.getEnvironment(): web|console|test|repl|unknown
 inProduction(app)   // app.inProduction / app.nodeEnvironment === 'production'
 inDev(app)          // app.inDev
@@ -234,7 +234,7 @@ appHostPath(app, ...s)    // app.hostPath(...s) ?? app.makePath(...s)
 await hostPath(...s)      // app.makePath(...s) via @adonisjs/core/services/app, else working-dir + s (async)
 ```
 
-(`src/host_paths.ts`.) `app.appRoot`, `app.makePath`, `app.configPath`, `app.hostPath` are read; nothing else.
+`app.appRoot`, `app.makePath`, `app.configPath`, `app.hostPath` are read; nothing else.
 
 ## Configuration
 
