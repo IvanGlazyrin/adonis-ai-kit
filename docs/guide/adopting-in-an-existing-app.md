@@ -291,15 +291,8 @@ server.use([
 // app/middleware/ai_scope_middleware.ts
 import type { HttpContext } from '@adonisjs/core/http'
 import { ScopedAiMiddleware } from 'adonis-ai-kit/adonis'
-import { selectLlmChainForUser } from 'adonis-ai-kit/lucid'
 
-const scoped = new ScopedAiMiddleware({
-  resolveModels: async (ctx, user) => {
-    if (!user) return null
-    const service = await ctx.containerResolver.make('ai.userModels')
-    return selectLlmChainForUser(user.id, { service })
-  },
-})
+const scoped = new ScopedAiMiddleware()
 
 export default class AiScopeMiddleware {
   handle(ctx: HttpContext, next: () => Promise<void>) {
@@ -307,6 +300,9 @@ export default class AiScopeMiddleware {
   }
 }
 ```
+
+For per-user model chains (BYOK), pass `resolveModels` as shown in
+[Auth & Multi-tenancy](./auth.md#the-task-per-user-api-keys-byok).
 
 In controllers resolve the per-request manager (`ScopedAiManager`), never the root binding:
 

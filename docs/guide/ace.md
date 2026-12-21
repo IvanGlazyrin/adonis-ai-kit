@@ -62,7 +62,7 @@ node ace ai:migrate
 
 ## `make:ai-agent` {#make-ai-agent}
 
-`commandName='make:ai-agent'`, `startApp: false`. Scaffold a typed agent class in `app/ai/agents/` via `createCodemods().makeUsingStub(stubsRoot, 'make/agent.stub', ...)`; `--provider` / `--model` / `--max-tokens` (default 2048); input validated; never overwrites. See [Agents](./agents.md).
+`commandName='make:ai-agent'`, `startApp: false`. Scaffold a typed agent class in `app/ai/agents/` via `createCodemods().makeUsingStub(stubsRoot, 'make/agent.stub', ...)`; `--provider` / `--model` / `--max-tokens` (default 2048); input validated; never overwrites. See [Agents](./agent-manifests.md).
 
 ```bash
 node ace make:ai-agent CodeReviewer --provider=anthropic --model=claude-sonnet-5-5 --max-tokens=4096
@@ -76,7 +76,7 @@ The input is checked before anything is written, because it ends up in generated
 - `--provider` or `--model` contains anything other than letters, digits and `_ . / : @ -`;
 - `--max-tokens` is not a positive integer.
 
-Agents loaded with `ai.agent()` are Markdown manifests, not classes. To create one, write the manifest by hand (see [Agents & Manifests](./agents.md)).
+Agents loaded with `ai.agent()` are Markdown manifests, not classes. To create one, write the manifest by hand (see [Agents & Manifests](./agent-manifests.md)).
 
 ---
 

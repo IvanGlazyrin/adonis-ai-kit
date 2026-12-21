@@ -84,7 +84,7 @@ console.log(result.text)
 
 ## Skills
 
-Skills are instructional Markdown documents stored in `resources/agent-skills/` (`agentSkillsDir`). A manifest lists them with `skills` and chooses eager (default) or on-demand (`skillLoading: on-demand`) loading. On-demand keeps only names and descriptions in the prompt and exposes the built-in `loadSkill` tool instead of inlining every body.
+Skills are instructional Markdown documents stored in `resources/agent-skills/` (`agentSkillsDir`). A manifest lists them with `skills` and chooses eager (default) or on-demand (`skillLoading: on-demand`) loading.
 
 ```markdown
 ---

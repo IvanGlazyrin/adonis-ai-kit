@@ -89,20 +89,9 @@ Services are also exposed by AdonisJS itself, usable directly when cleaner:
 `app.booted`, `app.starting`, `app.terminated` are used directly.
 
 > [!NOTE]
-> `container.swap` is class-only in AdonisJS. For the string `'ai'` key use `bindAi` /
-> `containerBindValue(app, 'ai', ...)` + `restoreAi`, never `container.swap('ai', ...)`.
->
-> `bindAi`, `restoreAi` and `resetAi` are async. `bindAi` snapshots the original `'ai'`
-> (whether it had a binding + its resolved value) before `container.bindValue('ai', ...)`;
-> `restoreAi` / `resetAi` call `container.restore('ai')` (`container.restoreAll()` only as a
-> fallback when `restore` is unavailable) and then restore the snapshot via
-> `container.bindValue('ai', original)`. Snapshots nest: each `bindAi` is restored by one reset.
->
-> **Residual no-public-unbind note:** on `@adonisjs/fold`, `container.restore` /
-> `container.restoreAll` only clear swaps and `bindValue` has no public unbind. Restoring the
-> original `'ai'` **value** via `container.bindValue('ai', original)` makes `make('ai')` return
-> the original again; when `'ai'` had no original binding, a real fold container has no public
-> API to remove the added `'ai'` entry. `container.swap` is class-only and never used on `'ai'`.
+> `container.swap` is class-only in AdonisJS. For the string `'ai'` key use `bindAi` / `restoreAi`
+> (never `container.swap('ai', ...)`). The snapshot, nesting and no-public-unbind caveats are in
+> [Testing & Test Doubles](/guide/testing).
 
 ### Lazy logger
 

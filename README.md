@@ -99,7 +99,7 @@ Each line links to its page in the guide.
 - [Human approval](docs/guide/resumable-approvals.md): in-process confirmations, and signed resumable approvals that survive a restart.
 - [MCP servers as tools](docs/guide/mcp-tools.md): stdio and HTTP servers, deny by default, pinned tool definitions.
 - [ACP coding agents](docs/guide/acp-agents.md): Claude Code, opencode and other agents as child processes with a sanitized environment.
-- [Agents and skills](docs/guide/agents.md): Markdown manifests, on-demand skills, sub-agents.
+- [Agents and skills](docs/guide/agent-manifests.md): Markdown manifests, on-demand skills, sub-agents.
 - [Step control and prompt cache](docs/guide/step-control-and-cache.md): `prepareStep`, `stopWhen`, Anthropic cache breakpoints, JSON recovery.
 - [Events and observability](docs/guide/observability.md): call lifecycle events, `ai:*` emitter events, AI SDK telemetry.
 - [Token budget and cost](docs/guide/budget-and-cost.md): `CostTracker`, cost sink, `BudgetEnforcer`, per-call `budget` and `stopOnBudget`.

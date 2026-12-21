@@ -15,7 +15,7 @@ hero:
       text: Get Started
       link: /guide/quick-start
     - theme: alt
-      text: Single-page Reference
+      text: API Reference
       link: /ai-sdk
     - theme: alt
       text: View on GitHub
@@ -231,7 +231,7 @@ pricing automatically.
 
 Chat and assistants with streaming, agents with tools and skills, structured extraction into
 Zod types, human-approved actions, MCP-backed coding helpers, and queued long-running
-generations. See [Agents & Manifests](/guide/agents) and
+generations. See [Agents & Manifests](/guide/agent-manifests) and
 [Tools & Security Guardrails](/guide/tools-guardrails).
 
 :::
@@ -292,6 +292,6 @@ Install the package and get your first result in minutes.
 
 - [Quick start](/guide/quick-start)
 - [Configuration](/guide/configuration)
-- [Agents & Manifests](/guide/agents)
+- [Agents & Manifests](/guide/agent-manifests)
 - [Read the full guide](/guide/introduction)
 - [View on GitHub](https://github.com/IvanGlazyrin/adonis-ai-kit)

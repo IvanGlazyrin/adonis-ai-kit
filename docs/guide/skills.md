@@ -116,6 +116,6 @@ const result = await auditor.run('Audit this diff.')
 
 ## Related
 
-- [Agents & Manifests](./agents.md) - manifest frontmatter, permissions, sub-agents.
+- [Agents & Manifests](./agent-manifests.md) - manifest frontmatter, permissions, sub-agents.
 - [Tools & Security Guardrails](./tools-guardrails.md) - how tool permissions and `toolGuard` apply.
 - [Configuration](./configuration.md) - `agentConfigsDir`, `agentSkillsDir`.

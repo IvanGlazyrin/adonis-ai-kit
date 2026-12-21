@@ -2,7 +2,9 @@
 description: "One-page API reference for Adonis AI Kit on AdonisJS 7: manager methods, drivers, macros and exported types with examples."
 ---
 
-# AI SDK for AdonisJS 7
+# API Reference
+
+The single-page reference for the AI SDK integration: manager methods, drivers, macros and exported types with examples.
 
 - [Introduction](#introduction)
 - [Installation](#installation)

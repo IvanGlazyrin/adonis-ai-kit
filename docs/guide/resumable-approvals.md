@@ -2,7 +2,7 @@
 description: "Human tool approval (HITL): in-process ConfirmationService, signed resumable approvals that survive restarts, and resolving decisions."
 ---
 
-# Human Tool Approval (Human-in-the-Loop)
+# Human Tool Approval (HITL)
 
 Human-in-the-loop (HITL) safeguards allow humans to review sensitive actions (such as money transfers, database drops, or sending emails) before they happen.
 

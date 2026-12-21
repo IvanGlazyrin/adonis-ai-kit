@@ -73,4 +73,4 @@ flowchart TD
 1. [Requirements & Installation](./installation.md) - install the package and the provider packages you need.
 2. [Configuration](./configuration.md) - set up providers, the default model and the circuit breaker.
 3. [Quick start: your first result](./quick-start.md) - text, streaming, structured output, conversations, a tool, an agent and a test, each with a runnable example.
-4. Then go deeper: [Text & Chat](./text-and-chat.md), [Agents](./agents.md), or the [API Reference](/ai-sdk).
+4. Then go deeper: [Text & Chat](./text-and-chat.md), [Agents](./agent-manifests.md), or the [API Reference](/ai-sdk).
