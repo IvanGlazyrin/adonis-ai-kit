@@ -608,7 +608,7 @@ The store retains the complete record, while only the trimmed context is sent to
 
 ### Database Store (Lucid ORM)
 
-By default an in-memory store is used (`store.durable === false`): a restart drops every conversation, and in `NODE_ENV=production` a warning is logged. With `@adonisjs/lucid` installed, `conversations: { durable: true }` (or `{ store: 'lucid' }`) auto-wires a durable `LucidConversationStore`; publish and run the migration with `node ace ai:migrate` (or `node ace migration:run`). See [Lucid persistence](./guide/lucid.md).
+By default an in-memory store is used (`store.durable === false`): a restart drops every conversation, and in `NODE_ENV=production` a warning is logged. With `@adonisjs/lucid` installed, `conversations: { store: 'lucid' }` auto-wires a durable `LucidConversationStore` (it throws `LucidUnavailableError` without a database), while `{ durable: true }` wires it when a Lucid database resolves and otherwise keeps the in-memory store. Publish and run the migration with `node ace ai:migrate` (or `node ace migration:run`). See [Lucid persistence](./guide/lucid.md).
 
 ```ts
 // config/ai.ts
