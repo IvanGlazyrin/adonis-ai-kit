@@ -6,10 +6,10 @@ layout: home
 hero:
   name: "Adonis AI Kit"
   text: "The AI library for AdonisJS"
-  tagline: "Vercel AI SDK v7, multi-provider cascading fallback, circuit breakers, tool security guardrails, token budget tracking, and ACP coding agents."
+  tagline: "Production-grade AI for AdonisJS 7: providers, agents, tools, guardrails and budgets on one native API."
   image:
     src: /logo.svg
-    alt: Adonis AI Kit
+    alt: ""
   actions:
     - theme: brand
       text: Get Started
@@ -23,32 +23,50 @@ hero:
 
 features:
   - title: Multi-Provider SRE Resilience
-    details: Automated cascading failover (OpenAI, Anthropic, Gemini, Groq, Ollama, custom models) with isolated per-model circuit breakers and fail-closed side-effect guards.
+    details: Automated cascading failover (OpenAI, Anthropic, Gemini, Groq, Ollama, custom models) with isolated circuit breakers per credential key (or provider/model) and fail-closed side-effect guards.
     icon: 🛡️
+    link: /guide/resilience-and-fallbacks
+    linkText: Resilience
   - title: Tool Security & HITL Guardrails
-    details: Granular policy enforcement (allow, ask, deny), call limits, argument validation, and signed resumable approvals that survive process restarts.
+    details: Granular policy enforcement (allow, ask, deny), call limits, argument validation, and signed resumable approvals that survive restarts with a durable store.
     icon: 🔒
+    link: /guide/tools-guardrails
+    linkText: Guardrails
   - title: Live Cost & Token Budgeting
     details: Real-time USD pricing via models.dev, bounded ring-buffer usage tracking, and atomic pre-flight token reservations to stop budget blowouts.
     icon: 💰
+    link: /guide/budget-and-cost
+    linkText: Budgets
   - title: Expressive AdonisJS Streaming
     details: Built-in response.streamAI() macro for Server-Sent Events (SSE), background heartbeat keep-alives, and instant client-disconnect abort propagation.
     icon: ⚡
+    link: /guide/streaming
+    linkText: Streaming
   - title: Agent Client Protocol (ACP)
     details: Orchestrate CLI coding agents like Claude Code, opencode, or custom ACP agents with a sanitized child-process environment and optional MCP servers.
     icon: 🤖
+    link: /guide/acp-agents
+    linkText: ACP agents
   - title: MCP Servers as Tools
     details: Securely mount stdio or HTTP Model Context Protocol servers with deny-by-default policies, untrusted text sanitization, and anti-rug-pull pins.
     icon: 🔌
+    link: /guide/mcp-tools
+    linkText: MCP tools
   - title: Conversations & Resumable Approvals
     details: Owner-scoped history in memory or Lucid, version-checked appends, and signed approvals that resume a paused run - even on another node.
     icon: 💬
+    link: /guide/resumable-approvals
+    linkText: Approvals
   - title: Queue & Scheduler Ready
     details: Durable RunAgentJob and ResumeApprovalsJob, a scheduler stub, and typed helpers for @adonisjs/queue - without registering the app's provider.
     icon: 🧵
+    link: /guide/queue
+    linkText: Queue
   - title: Auth-Aware Multi-Tenancy
     details: Per-request ScopedAiManager from @adonisjs/auth, user or org owners, and BYOK provider/model tables with masked keys.
     icon: 🔑
+    link: /guide/auth
+    linkText: Auth & BYOK
 ---
 
 ## Build AI features and agents the AdonisJS way
@@ -73,7 +91,6 @@ const result = await ai.generateText({
 
 console.log(result.text)
 console.log(result.usage) // input/output tokens
-console.log(result.costUsd) // 0 when pricing is unknown; undefined if cost recording failed
 ```
 
 ## Capabilities
@@ -81,36 +98,36 @@ console.log(result.costUsd) // 0 when pricing is unknown; undefined if cost reco
 One API for the whole AI surface of an AdonisJS app. Text, structured output, streams,
 agents and tools share the same provider stack, the same budgets and the same events.
 
-### Text and structured output
+### [Text and structured output](/guide/text-and-chat)
 
 `ai.generateText()` returns text, token usage and cost. `ai.generateObject()` takes a Zod
 schema and returns a typed object, with JSON recovery when the model drifts.
 
-### Streaming to the browser
+### [Streaming to the browser](/guide/streaming)
 
 `ai.streamText()` returns a stream you can consume in the terminal or hand to the
 `response.streamAI()` macro: SSE out of the box, heartbeats for idle connections, and the
 model call aborts the moment the client disconnects.
 
-### Agents and skills
+### [Agents and skills](/guide/agent-manifests)
 
 Declare agents as Markdown manifests in `resources/agent-configs`, give them tools,
 permissions, output schemas and skills. Skills load eagerly or on demand through the
 built-in `loadSkill` tool, and sub-agents become callable tools of their parent.
 
-### Tools, MCP and ACP
+### [Tools, MCP and ACP](/guide/tools-guardrails)
 
 `ToolRegistry` denies by default and enforces allow / ask / deny per tool. Mount stdio or
 HTTP MCP servers as tools with anti-rug-pull pins, or run Claude Code, opencode and other ACP
 agents as sanitized child processes.
 
-### Conversations and approvals
+### [Conversations and approvals](/guide/resumable-approvals)
 
 History lives in memory or in Lucid, scoped to an owner and version-checked on append. A
 tool marked `ask` pauses the run; a signed approval resumes it later - after a restart or on
 another node.
 
-### Budgets and live cost
+### [Budgets and live cost](/guide/budget-and-cost)
 
 `CostTracker` prices calls from models.dev, `BudgetEnforcer` and per-call budgets reserve
 tokens before the first request, and `stopOnBudget` ends a tool loop before it overspends.
@@ -161,11 +178,11 @@ Each protocol maps to its AI SDK package automatically; a custom `npm` package i
 
 ## What's inside
 
-Each subpath is its own entry point; unused parts never load.
+Each subpath is its own entry point; import only what you need. The main entry re-exports the kit plus the AdonisJS layer, so workers and scripts should prefer subpaths.
 
 | Import | What you get |
 | --- | --- |
-| `adonis-ai-kit` | `AiManager`, config, errors and core types |
+| `adonis-ai-kit` | main entry: re-exports everything below plus the AdonisJS layer |
 | `adonis-ai-kit/services/main` | the `ai` singleton |
 | `adonis-ai-kit/core` | the kit without the AdonisJS HTTP layer (for workers and scripts) |
 | `adonis-ai-kit/types` | shared TypeScript types (used by scaffolded agents) |
@@ -182,6 +199,8 @@ Each subpath is its own entry point; unused parts never load.
 | `adonis-ai-kit/acp` | ACP coding agents as child processes |
 | `adonis-ai-kit/queue` | `RunAgentJob`, `ResumeApprovalsJob`, scheduler |
 | `adonis-ai-kit/testing` | model, tool and app fakes for tests |
+| `adonis-ai-kit/providers/ai_provider` | the AdonisJS service provider |
+| `adonis-ai-kit/commands` | Ace commands |
 
 ## How it fits together
 
@@ -218,37 +237,13 @@ follows AdonisJS conventions (service provider, IoC container, Lucid, queue, tra
 
 :::
 
-::: details Which LLM providers can I use?
-
-Any provider the AI SDK supports - OpenAI, Anthropic, Google Gemini, Groq, Mistral, xAI,
-Cohere, Perplexity, OpenRouter, Azure, Bedrock, Together AI, Cerebras, DeepInfra, Ollama and
-other OpenAI-compatible endpoints. The models.dev catalog resolves the provider package and
-pricing automatically.
-
-:::
-
-::: details What can I build with it?
-
-Chat and assistants with streaming, agents with tools and skills, structured extraction into
-Zod types, human-approved actions, MCP-backed coding helpers, and queued long-running
-generations. See [Agents & Manifests](/guide/agent-manifests) and
-[Tools & Security Guardrails](/guide/tools-guardrails).
-
-:::
-
-::: details What happens if a provider goes down or rate-limits me?
-
-Configure `fallbackCascade` (or a per-call `models` chain) and the next provider takes over
-on 429, 5xx or network errors. Per-key circuit breakers stop retrying a dead provider, and
-fallback is refused after a tool has run.
-
-:::
-
 ::: details Can a person approve an agent's actions before they run?
 
-Yes. Mark a tool `ask` and the run pauses with a pending approval. With
-`approvals.mode: 'resumable'` a signed approval resumes the run later - after a restart or
-on another node.
+Yes. Mark a tool `ask` and the run pauses with a pending approval.
+`approvals.mode: 'resumable'` also needs an approval secret and a durable conversation store
+(Lucid); with the default in-memory store it is only allowed in tests/dev via
+`approvals.allowVolatileStore`. Then a signed approval resumes the run later - after a
+restart or on another node.
 
 :::
 

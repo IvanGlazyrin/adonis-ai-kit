@@ -1,3 +1,24 @@
+/* Brand: the AdonisJS violet from the logo; AA on light and dark backgrounds. */
+:root {
+  --vp-c-brand-1: #5a45ff;
+  --vp-c-brand-2: #6e5cff;
+  --vp-c-brand-3: #8577ff;
+  --vp-c-brand-soft: rgba(90, 69, 255, 0.14);
+}
+
+.dark {
+  --vp-c-brand-1: #b9a8ff;
+  --vp-c-brand-2: #a892ff;
+  --vp-c-brand-3: #9780ff;
+  --vp-c-brand-soft: rgba(185, 168, 255, 0.16);
+}
+
+/* The hero mark is a 100x100 SVG; let it fill more of the 320px slot. */
+.VPHero .VPImage.image-src {
+  max-width: 220px;
+  max-height: 220px;
+}
+
 .mermaid.mz-container {
   position: relative;
   overflow: hidden;
@@ -30,8 +51,8 @@
 }
 
 .mz-controls button {
-  min-width: 28px;
-  height: 28px;
+  min-width: 44px;
+  height: 44px;
   padding: 0 6px;
   border: 1px solid var(--vp-c-divider);
   border-radius: 6px;
