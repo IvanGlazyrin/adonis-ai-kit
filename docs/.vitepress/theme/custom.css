@@ -7,10 +7,13 @@
   --vp-c-brand-3: #8577ff;
   --vp-c-brand-soft: rgba(90, 69, 255, 0.14);
   --vp-button-brand-border: #5a45ff;
+  --vp-button-brand-text: #ffffff;
   --vp-button-brand-bg: #5a45ff;
   --vp-button-brand-hover-border: #4a35e6;
+  --vp-button-brand-hover-text: #ffffff;
   --vp-button-brand-hover-bg: #4a35e6;
   --vp-button-brand-active-border: #3d2ac4;
+  --vp-button-brand-active-text: #ffffff;
   --vp-button-brand-active-bg: #3d2ac4;
 }
 

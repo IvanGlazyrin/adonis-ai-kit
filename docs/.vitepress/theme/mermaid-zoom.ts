@@ -114,7 +114,10 @@ function wire(container: HTMLElement): void {
   }
   container.addEventListener('pointerup', stopDrag)
   container.addEventListener('pointercancel', stopDrag)
-  container.addEventListener('dblclick', () => reset(container))
+  container.addEventListener('dblclick', (event) => {
+    if ((event.target as Element | null)?.closest?.('.mz-controls')) return
+    reset(container)
+  })
 }
 
 function enhance(container: HTMLElement): void {
