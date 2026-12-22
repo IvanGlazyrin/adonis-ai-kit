@@ -88,6 +88,9 @@ function wire(container: HTMLElement): void {
   let drag: { startX: number; startY: number; originX: number; originY: number } | null = null
 
   container.addEventListener('pointerdown', (event) => {
+    // The zoom buttons live inside the container: do not start a drag (and capture the
+    // pointer) when the press originated on them, or their click handlers stop firing.
+    if ((event.target as Element | null)?.closest?.('.mz-controls')) return
     const state = states.get(container)
     if (!state || state.scale <= 1) return
 

@@ -6,7 +6,7 @@ layout: home
 hero:
   name: "Adonis AI Kit"
   text: "The AI library for AdonisJS"
-  tagline: "Production-grade AI for AdonisJS 7: providers, agents, tools, guardrails and budgets on one native API."
+  tagline: "Ship AI features and agents in AdonisJS: providers, tools, guardrails and budgets on one native API."
   image:
     src: /logo.svg
     alt: ""
@@ -182,7 +182,7 @@ Each subpath is its own entry point; import only what you need. The main entry r
 
 | Import | What you get |
 | --- | --- |
-| `adonis-ai-kit` | main entry: re-exports everything below plus the AdonisJS layer |
+| `adonis-ai-kit` | main entry: the core kit plus the AdonisJS layer (`response.streamAI`, provider helpers, `configure`); testing, queue, Lucid, MCP, commands and the `ai` singleton live in their subpaths |
 | `adonis-ai-kit/services/main` | the `ai` singleton |
 | `adonis-ai-kit/core` | the kit without the AdonisJS HTTP layer (for workers and scripts) |
 | `adonis-ai-kit/types` | shared TypeScript types (used by scaffolded agents) |
